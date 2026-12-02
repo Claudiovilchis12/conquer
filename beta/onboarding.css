@@ -85,3 +85,18 @@
 .how span { color: var(--steel); font-size: 14px; }
 .beta-note { font-size: 13px; color: var(--steel); text-align: center; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .tile, .ob .screen { animation: none !important; } }
+/* Grouped majors, keyword box */
+.stage h2.grp { font: 700 15px var(--display); color: var(--steel); margin: 18px 0 0; text-align: center; letter-spacing: .02em; }
+.stage h2.grp:first-child { margin-top: 0; }
+.ob-field.kw { margin-top: 18px; }
+.kw-row { display: flex; gap: 8px; }
+.kw-row input { flex: 1; min-width: 0; }
+.ob-btn.add { flex: 0 0 auto; padding: 0 20px; min-height: 52px; background: var(--livery); color: #fff; }
+.kw-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 0; border-radius: 999px; background: var(--pole); color: var(--livery); font: 700 15px var(--display); padding: 6px 12px; min-height: 36px; }
+/* Long lists (majors, extras): two columns, smaller tiles */
+.compact .float-field { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.compact .tile { min-width: 0; min-height: 0; padding: 10px 12px; animation: none; }
+.compact .tile b { font-size: 17px; }
+.compact .tile small { font-size: 12px; }
+.ob .lap { white-space: nowrap; }

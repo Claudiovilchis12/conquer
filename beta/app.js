@@ -5,24 +5,22 @@
   //  Profile: comes from each tester's answers in the intro (state.profile).
   // ======================================================================
   const GEO = window.CONQUER_GEO;
-  const MAJOR_RE = {
-    "Mechanical Engineering": /mechanical|design|product|test|manufactur|vehicle|hvac|reliability/,
-    "Electrical / Computer Engineering": /electric|hardware|electronic|power|controls|systems|embedded|avionic|rf\b/,
-    "Civil / Structural Engineering": /civil|structural|construction|field engineer|site|survey|land|bridge|transport/,
-    "Industrial / Manufacturing Engineering": /industrial|manufactur|process|quality|operations|production|supply/,
-    "Aerospace Engineering": /aero|aircraft|aviation|avionic|propulsion|flight|space|structures/,
-    "Chemical Engineering": /chemical|process|materials|refin|plant|composite/,
-    "Computer Science": /software|data|analytics|ai\b|machine learning|computer|developer|cloud/,
-    "Business / Other": /business|program management|project management|sales|supply|purchas|operations|marketing|finance|intern$/
-  };
+  const TAX = window.CONQUER_TAX;
+  // Extras matched against people's LinkedIn headlines and tags.
   const EXTRA_RE = {
-    "Formula SAE / Baja": /formula sae|fsae|baja|formula student/, "Robotics club": /robot/, "Research lab": /research/,
-    "CAD (SolidWorks etc.)": /solidworks|cad\b/, "Coding (Python etc.)": /python|software|coding/, "Hands-on job": /technician|mechanic|shop/,
-    "Team sport": /rugby|football|soccer|swim|athlete|varsity/, "Spanish": /spanish|español|mexic|latin/, "German": /german|deutsch|germany/,
-    "French": /french|france/, "Mandarin": /mandarin|chinese/
+    "Formula SAE / Baja": /formula sae|fsae|baja|formula student/, "Robotics club": /robot/, "Research lab": /research/, "Research (REU)": /research|reu\b/,
+    "CAD (SolidWorks etc.)": /solidworks|cad\b/, "Coding (Python etc.)": /python|software|coding/, "Coding (Python, C)": /python|software|embedded/, "Coding (C, Python)": /python|software|embedded/,
+    "Hands-on job": /technician|mechanic|shop/, "Machine shop": /machin|shop|weld/, "Hackathons": /hackathon/, "Side projects / GitHub": /github|open source/,
+    "Clinical shadowing": /clinic|hospital|shadow/, "Hospital volunteering": /hospital|volunteer/, "CNA / patient care tech": /cna|patient care/, "EMT": /\bemt\b|paramedic/, "EMT / scribe": /\bemt\b|scribe/,
+    "Engineers Without Borders": /engineers without borders|ewb/, "Concrete canoe / steel bridge": /asce|concrete canoe|steel bridge/, "Rocketry / design-build-fly": /rocket|aiaa|design.build.fly/,
+    "Solar car / EV team": /solar car|electric vehicle team|formula electric/, "AIChE / Chem-E-Car": /aiche|chem-e-car/, "BMES / design team": /bmes|biomedical engineering society/,
+    "SPE chapter": /society of petroleum|\bspe\b/, "ANS chapter": /american nuclear society|\bans\b/, "ACS chapter": /american chemical society/, "Student Nurses Association": /student nurses/,
+    "Team sport": /rugby|football|soccer|swim|athlete|varsity|baseball|basketball|track/, "Leadership role": /president|captain|founder|lead/,
+    "Spanish": /spanish|español|mexic|latin/, "German": /german|deutsch|germany/, "French": /french|france/, "Mandarin": /mandarin|chinese/
   };
   let PROFILE = null;
-  const firstGoal = () => (PROFILE && PROFILE.industries[0]) || "";
+  const majorObj = () => (PROFILE && TAX.major(PROFILE.major)) || null;
+  const firstGoal = () => (PROFILE && ((PROFILE.fields || [])[0] || ((PROFILE.keywords || [])[0] ? `“${PROFILE.keywords[0]}”` : ""))) || "";
   const milesFromHome = loc => {
     if (!PROFILE || !PROFILE.home || !PROFILE.home.ll) return null;
     const c = GEO.coords(loc); return c ? Math.round(GEO.miles(PROFILE.home.ll, c.ll)) : null;
@@ -76,16 +74,25 @@
   // ======================================================================
   //  Relevance: goals pipeline, major fit, location, pay, freshness
   // ======================================================================
-  const INDUSTRIES = [
-    { name: "Motorsports", re: /motorsport|racing|speedway|nascar|indycar|performance power units|\bf1\b|formula 1|race team/ },
-    { name: "Automotive & Mobility", re: /automotive|vehicle|brake|powertrain|chassis|bosch|\bfev\b|knorr|\bgm\b|general motors|ford|toyota|tesla|stellantis|leggett|rivian/ },
-    { name: "Aerospace & Defense", re: /aerospace|defense|aviation|space|missile|castelion|lockheed|boeing|spacex/ },
-    { name: "Energy", re: /energy|oil|gas|drilling|petro|nabors|slb|schlumberger|flowco|power plant|solar/ },
-    { name: "Robotics & Electronics", re: /robot|electronic|semiconductor|hardware|instruments|keysight|\bai\b/ },
-    { name: "Construction & Infrastructure", re: /construction|civil|structural|infrastructure|building|hvac|electric,? inc|kimley|jacobs|enfra|helix|s&b/ },
-    { name: "Manufacturing & Materials", re: /manufactur|materials|steel|plant|industrial|kion|marshalltown|ascend/ }
-  ];
-  const industryOf = j => j.industry || (INDUSTRIES.find(i => i.re.test(`${j.title} ${j.company} ${j.summary || ""}`.toLowerCase())) || { name: "Other engineering" }).name;
+  // Fields: every field from every major, so any posting can be sorted into a folder.
+  const ALL_FIELDS = [];
+  TAX.majors.forEach(m => m.fields.forEach(f => { if (!ALL_FIELDS.some(x => x.name === f.name)) ALL_FIELDS.push(f); }));
+  const fieldByName = n => ALL_FIELDS.find(f => f.name === n);
+  const jobText = j => `${j.title} ${j.company} ${j.summary || ""}`.toLowerCase();
+  // Which of this person's picks the job matches (rank = pick order), plus a folder name for it.
+  function fieldOf(j) {
+    const t = jobText(j), P = PROFILE || {}, picks = P.fields || [], kws = P.keywords || [];
+    let hit = null;
+    picks.some((n, i) => { const f = fieldByName(n); if (f && f.re.test(t)) { hit = { name: n, rank: i }; return true; } return false; });
+    const kw = kws.find(k => { const r = TAX.keywordRe(k); return r && r.test(t); });
+    const m = majorObj();
+    const folder = hit ? hit.name : kw ? `“${kw}”` : ((m && m.fields.find(f => f.re.test(t))) || ALL_FIELDS.find(f => f.re.test(t)) || { name: j.industry || "Other" }).name;
+    return { hit, kw, folder };
+  }
+  const industryOf = j => fieldOf(j).folder;
+  const DISC = /mechanical|electrical|civil|structural|geotechnical|chemical|nurs|software|biomedical|aerospace|industrial engineer|environmental|nuclear|petroleum|pharmac|data scien|accounting|marketing|finance|sales|human resources|legal/;
+  const UNDER = /freshm|sophomore|first[- ]year|second[- ]year|underclass|early insight|explore program|discover|undergraduate program|summer undergraduate|\bsuper\b|\breu\b|pre-?college|shelton challenge/;
+  const UPPER_ONLY = /\bph\.?d\b|graduate\b|master'?s|\bmba\b|rising senior|juniors? (and|or) seniors?|graduating in|externship|extern\b/;
 
   function payMid(j) {
     const nums = String(j.pay || "").replace(/,/g, "").match(/\d+(\.\d+)?/g);
@@ -99,16 +106,32 @@
   function score(j) {
     const t = `${j.title} ${j.company} ${j.summary || ""}`.toLowerCase();
     const title = j.title.toLowerCase();
-    const ind = industryOf(j);
-    const reasons = [], P = PROFILE || { industries: [], terms: ["any"], workplace: [], extras: [] };
-    // 1) Career goals (35): first pick counts most
-    const gi = P.industries.indexOf(ind);
-    const goal = gi === 0 ? 35 : gi === 1 ? 29 : gi >= 2 ? 24 : 6;
-    if (gi === 0) reasons.push(`${ind}: your top goal`); else if (gi > 0) reasons.push(`${ind}: one of your goals`);
+    const fo = fieldOf(j), ind = fo.folder;
+    const reasons = [], P = PROFILE || { fields: [], keywords: [], terms: ["any"], workplace: [], extras: [] };
+    // 1) Fields + keywords (35): first pick counts most; typed keywords are specific, so they count high too
+    const m = majorObj();
+    let goal = fo.hit ? [35, 30, 27][Math.min(2, fo.hit.rank)] : 0;
+    if (fo.kw) goal = Math.max(goal, 33) + (fo.hit ? 2 : 0);
+    if (!goal) goal = m && m.fields.some(f => f.re.test(jobText(j))) ? 12 : 4;
+    // Relevant = matches a pick, a keyword, or the major's own kind of work.
+    if (fo.hit && fo.hit.rank === 0) reasons.push(`${fo.hit.name}: your top pick`); else if (fo.hit) reasons.push(`${fo.hit.name}: one of your picks`);
+    if (fo.kw) reasons.push(`Mentions “${fo.kw}”`);
     // 2) Major fit (20)
-    const re = MAJOR_RE[P.major];
-    let major = re && re.test(title) ? 20 : re && re.test(t) ? 15 : /engineer/.test(title) ? 9 : 4;
-    if (major >= 15 && P.major) reasons.push(`Fits ${P.major.split(" /")[0].replace(" Engineering", "")} majors`);
+    const re = m && m.re;
+    let major = re ? (re.test(title) ? 20 : re.test(t) ? 13 : 3) : (fo.kw ? 16 : /engineer|scien|research|analyst|lab/.test(title) ? 9 : 4);
+    if (re && major >= 13) reasons.push(`Fits ${m.short} majors`);
+    // A title that names another discipline ("Mechanical Engineering Intern" for a CS major) isn't a match,
+    // even if the company is in a field this person picked.
+    const conflict = !!(re && DISC.test(title) && !re.test(title) && !fo.kw);
+    if (conflict) goal = Math.min(goal, 10);
+    const relevant = !conflict && !!(fo.hit || fo.kw || (re && re.test(title)));
+    const offTrack = relevant ? 0 : 15;
+    // Year in school: first- and second-years get programs made for them; grad-only roles drop for undergrads
+    let yr = 0;
+    const yt = `${j.title} ${j.summary || ""}`.toLowerCase();
+    if (P.year === "freshman" || P.year === "sophomore") { if (UNDER.test(yt)) { yr = 10; reasons.unshift("Open to first- and second-years"); } else if (UPPER_ONLY.test(yt)) yr = -14; }
+    else if (P.year === "junior" || P.year === "senior") { if (/\bph\.?d\b|\bmba\b|master'?s|- graduate\b/.test(yt)) yr = -10; }
+    else if (P.year === "grad") { if (/\bph\.?d\b|graduate|master'?s|\bmba\b/.test(yt)) { yr = 8; reasons.push("For grad students"); } else if (UNDER.test(yt)) yr = -8; }
     // 3) Distance from home (20)
     const mi = milesFromHome(j.location), max = maxMiles();
     let where = 8;
@@ -134,13 +157,15 @@
     const fresh = d <= 3 ? 10 : d <= 10 ? 7 : d <= 20 ? 4 : 2;
     if (d <= 3) reasons.push("Just posted");
     const outside = mi != null && mi > max;
-    const total = Math.max(1, Math.min(99, goal + major + where + pay + fitT + fresh - (outside ? 30 : 0)));
-    return { total, reasons: reasons.slice(0, 3), industry: ind, miles: mi, outside };
+    const total = Math.max(1, Math.min(99, goal + major + where + pay + fitT + fresh + yr - offTrack - (outside ? 30 : 0)));
+    return { total, reasons: reasons.slice(0, 3), industry: ind, miles: mi, outside, relevant };
   }
   function fitText(j) {
     const s = j._s, bits = [];
-    if (PROFILE && PROFILE.industries.includes(s.industry)) bits.push(`it's in ${s.industry}, ${s.industry === firstGoal() ? "your top goal" : "one of your goals"}`);
-    if (PROFILE && MAJOR_RE[PROFILE.major] && MAJOR_RE[PROFILE.major].test(j.title.toLowerCase())) bits.push(`the work lines up with ${PROFILE.major}`);
+    const fo = fieldOf(j), m = majorObj();
+    if (fo.hit) bits.push(`it's in ${fo.hit.name}, ${fo.hit.rank === 0 ? "your top pick" : "one of your picks"}`);
+    if (fo.kw) bits.push(`it mentions “${fo.kw}”`);
+    if (m && m.re && m.re.test(j.title.toLowerCase())) bits.push(`the work lines up with ${m.name}`);
     if (s.miles != null) bits.push(s.outside ? `it's ${s.miles} miles from home, past your limit` : s.miles < 10 ? "it's in your home area" : `it's ${s.miles} miles from home`);
     if (!bits.length) return "A real internship open to students that's worth a look.";
     const txt = bits.join(", ").replace(/, ([^,]*)$/, " and $1");
@@ -193,7 +218,7 @@
     (P.extras || []).forEach(x => { if (EXTRA_RE[x] && EXTRA_RE[x].test(t)) hits.push({ w: x === "Formula SAE / Baja" ? 30 : 12, label: x.replace(" (SolidWorks etc.)", "").replace(" (Python etc.)", ""), phrase: x === "Formula SAE / Baja" ? "you did Formula SAE too" : x.length < 9 ? `we both speak ${x}` : `we share ${x.toLowerCase()}` }); });
     if (home && t.includes(home)) hits.push({ w: 20, label: `${homeCity()} area`, phrase: `you're connected to ${homeCity()} like me` });
     else if (st && new RegExp(`\\b${st.trim()}\\b|${({ TX: "texas", AR: "arkansas", MI: "michigan", NC: "north carolina", CA: "california" })[st.trim().toUpperCase()] || "~~"}`, "i").test(t)) hits.push({ w: 10, label: "Same state", phrase: "we have the same home state" });
-    if (P.major && MAJOR_RE[P.major] && MAJOR_RE[P.major].test(t)) hits.push({ w: 8, label: "Same field", phrase: "we're in the same field" });
+    if (majorObj() && majorObj().re && majorObj().re.test(t)) hits.push({ w: 8, label: "Same field", phrase: "we're in the same field" });
     if (/recruit|talent acquisition|university relations|campus/.test(t)) hits.push({ w: 12, label: "Recruiter", phrase: "you lead hiring there" });
     if (/\bintern\b|incoming|co-op|student|recent grad|early career/.test(t)) hits.push({ w: 8, label: "Student or new hire", phrase: "you were in my shoes recently" });
     return { score: hits.reduce((s, h) => s + h.w, 0), hits: hits.sort((a, b) => b.w - a.w) };
@@ -218,8 +243,11 @@
     const s = k => `https://www.linkedin.com/search/results/people/?keywords=${enc(k)}`;
     const P = PROFILE || { extras: [] }, out = [];
     if (P.school) out.push({ label: `${P.school} alumni`, why: "Same school: the easiest cold message to send", href: s(`${co} ${P.school}`) });
-    const club = (P.extras || []).find(x => /Formula|Robotics|Research/.test(x));
-    if (club) out.push({ label: `${club.replace(" / Baja", "")} alumni`, why: "They did what you're doing now", href: s(`${co} ${club.replace(" / Baja", "").replace(" club", "").replace(" lab", "")}`) });
+    const club = (P.extras || []).find(x => !/Spanish|German|French|Mandarin|Team sport|Part-time|Leadership/.test(x));
+    const clubWord = club && club.replace(/ \(.*\)| \/ .*| club| lab| chapter| team/gi, "").trim();
+    if (clubWord) out.push({ label: `${clubWord} people`, why: "They did what you're doing now", href: s(`${co} ${clubWord}`) });
+    const m = majorObj();
+    if (m && m.group !== "Other") out.push({ label: `${m.short} grads`, why: "Same major, a few years ahead", href: s(`${co} ${m.name}`) });
     if (homeCity()) out.push({ label: `People from ${homeCity()}`, why: "Same hometown", href: s(`${co} ${homeCity()}`) });
     out.push({ label: "Campus recruiters", why: "They screen intern applications", href: s(`${co} university recruiter`) });
     const lang = (P.extras || []).filter(x => /Spanish|German|French|Mandarin/.test(x));
@@ -319,7 +347,14 @@
   }
   function currentPicks() {
     const wk = weekKey();
-    const fresh = () => JOBS.filter(j => state.decisions[j.id] !== "pass" && !j._s.outside).slice(0, 5).map(j => j.id);
+    // Best matches inside your distance first; if there aren't 5, add the best matches farther away
+    // (they say how far). Jobs that don't fit your fields or major are only used when nothing fits.
+    const fresh = () => {
+      const open = JOBS.filter(j => state.decisions[j.id] !== "pass");
+      let list = [...open.filter(j => j._s.relevant && !j._s.outside), ...open.filter(j => j._s.relevant && j._s.outside)];
+      if (!list.length) list = open.filter(j => !j._s.outside);
+      return list.slice(0, 5).map(j => j.id);
+    };
     if (!state.picks || state.picks.week !== wk || state.picks.profileAt !== (PROFILE && PROFILE.savedAt)) {
       const ids = fresh();
       if (ids.length) { state.picks = { week: wk, ids, profileAt: PROFILE && PROFILE.savedAt }; save(); }
@@ -378,7 +413,7 @@
           <div class="grid-pos" title="Rank by match"><span>P${j._rank}</span><small>${s.total}% match</small></div></div>
         <div class="co-name">${esc(j.company)}</div>
         <h2 class="title">${esc(j.title)}</h2>
-        <div class="facts"><span class="pay">${esc(j.pay)}</span><span>${esc(j.location)}${s.miles != null ? ` · ${s.miles} mi` : ""}</span></div>
+        <div class="facts"><span class="pay">${esc(j.pay)}</span><span>${esc(j.location)}${s.miles != null ? (s.miles < 5 ? " · near you" : ` · ${s.miles} mi`) : ""}</span></div>
         ${s.outside ? `<div class="outside">Outside your ${maxMiles()} mi range</div>` : ""}
         ${deadlineChip(j) ? `<div class="pick-dates">${deadlineChip(j)}</div>` : ""}
         <p class="summary">${esc(j.summary)}</p>
@@ -397,7 +432,7 @@
   }
   function decide(id, choice, card) {
     state.decisions[id] = choice; state.history.push(id); save();
-    const go = () => { render(); if (choice === "like") toast(`Saved to ${industryOf(byId[id]).split(" ")[0]}`); };
+    const go = () => { render(); if (choice === "like") toast(`Saved to ${industryOf(byId[id])}`); };
     if (card) {
       card.style.transform = `translateX(${choice === "like" ? 140 : -140}vw) rotate(${choice === "like" ? 24 : -24}deg)`;
       card.style.opacity = "0"; setTimeout(go, 220);
@@ -524,7 +559,7 @@
     const el = $("#tab-more");
     if (!liked.length) {
       el.innerHTML = `<h1 class="h1">Find out more</h1><div class="empty"><h3>No saved internships yet</h3>
-        <p>Swipe right in Explore. Each one you save lands in a folder for its industry.</p>
+        <p>Swipe right in Explore. Each one you save lands in a folder for its field.</p>
         <button class="btn primary" data-go="explore">Go to Explore</button></div>`;
       return;
     }
@@ -533,7 +568,7 @@
     const order = Object.keys(groups).sort((a, b) => Math.max(...groups[b].map(j => j._s.total)) - Math.max(...groups[a].map(j => j._s.total)));
     if (openIndustry && groups[openIndustry]) {
       const list = groups[openIndustry];
-      el.innerHTML = `<button class="back" data-industry="">Back to industries</button>
+      el.innerHTML = `<button class="back" data-industry="">Back to fields</button>
         <h1 class="h1">${esc(openIndustry)}</h1><p class="lede">${list.length} saved, best match first.</p>
         <div class="list">${list.map(j => {
           const a = state.apps[j.id];
@@ -545,7 +580,7 @@
       return;
     }
     el.innerHTML = `<h1 class="h1">Find out more</h1>
-      <p class="lede">Your saved internships, grouped by industry. Open one to see where to apply and who to message.</p>
+      <p class="lede">Your saved internships, grouped by field. Open one to see where to apply and who to message.</p>
       <div class="folders">${order.map(name => {
         const list = groups[name], top = list[0];
         return `<button class="folder" data-industry="${esc(name)}">
@@ -668,7 +703,8 @@
         <dt>Studying</dt><dd>${esc(P.major || "")}</dd>
         <dt>Home</dt><dd>${esc((P.home && P.home.label) || "")}</dd>
         <dt>Distance</dt><dd>${P.maxMiles == null ? "Anywhere" : `Up to ${P.maxMiles} miles`}</dd>
-        <dt>Goals</dt><dd>${esc((P.industries || []).join(", "))}</dd>
+        <dt>Year</dt><dd>${esc((TAX.years.find(y => y[0] === P.year) || [, ""])[1])}</dd>
+        <dt>Fields</dt><dd>${esc([...(P.fields || []), ...(P.keywords || []).map(k => `“${k}”`)].join(", "))}</dd>
         <dt>Work</dt><dd>${esc((P.workplace || []).join(", "))}</dd></dl></section>
       <button class="btn primary" data-edit-answers>Edit my answers</button>
       <button class="btn quiet" data-start-over>Start over (erase everything)</button>
@@ -688,7 +724,8 @@
   // ---------- Boot ----------
   PROFILE = state.profile || null;
   rebuildJobs();
-  if (PROFILE) show("home"); else { show("explore"); runOnboarding(); }
+  const complete = P => P && P.year && ((P.fields || []).length || (P.keywords || []).length);
+  if (complete(PROFILE)) show("home"); else { show("explore"); runOnboarding(); }
   (async () => {
     const [db, user] = await Promise.all([claude_use("db"), claude_use("user")]);
     if (!db) { setSync("Saved on this device"); return; }
@@ -709,7 +746,7 @@
         const remote = snap.data();
         if ((remote.updatedAt || 0) > (state.updatedAt || 0)) {
           state = Object.assign(blank(), JSON.parse(JSON.stringify(remote)));
-          if (state.profile && !PROFILE) { PROFILE = state.profile; const ob = document.getElementById("onboard"); if (ob) { ob.hidden = true; ob.innerHTML = ""; } show("home"); }
+          if (complete(state.profile) && !complete(PROFILE)) { PROFILE = state.profile; const ob = document.getElementById("onboard"); if (ob) { ob.hidden = true; ob.innerHTML = ""; } show("home"); }
           PROFILE = state.profile || PROFILE;
         }
       }
