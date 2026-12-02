@@ -11,6 +11,26 @@ window.ConquerDocs = (() => {
 
   // ---- Reading files ----
   let pdfjs = null;
+  async function loadPdf() {
+    if (!pdfjs) {
+      pdfjs = await import(new URL("pdf/pdf.min.js", document.baseURI).href);
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdf/pdf.worker.min.js", document.baseURI).href;
+    }
+    return pdfjs;
+  }
+  // Draw a PDF's pages into a container so it can be viewed inside the app.
+  async function renderPdf(file, el) {
+    const lib = await loadPdf();
+    const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+    const width = Math.min(el.clientWidth || 360, 900), ratio = window.devicePixelRatio || 1;
+    for (let i = 1; i <= Math.min(doc.numPages, 10); i++) {
+      const page = await doc.getPage(i), v1 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: (width / v1.width) * ratio });
+      const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height; c.style.width = "100%"; c.className = "pdf-page";
+      el.appendChild(c);
+      await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    }
+  }
   async function pdfText(buf) {
     if (!pdfjs) {
       pdfjs = await import(new URL("pdf/pdf.min.js", document.baseURI).href);
@@ -131,5 +151,5 @@ window.ConquerDocs = (() => {
     catch { return null; }
   }
   async function drop(id) { try { const db = await idb(); db.transaction("files", "readwrite").objectStore("files").delete(id); } catch {} }
-  return { SLOTS, read, scan, merge, hasSkill, KIND_NAMES, keep, get, drop };
+  return { SLOTS, read, scan, merge, hasSkill, KIND_NAMES, keep, get, drop, renderPdf };
 })();

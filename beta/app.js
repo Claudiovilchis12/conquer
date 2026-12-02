@@ -703,14 +703,7 @@
     const d = t.dataset;
     if ("settings" in d) openSettings();
     else if (d.editStep) editAnswer(d.editStep);
-    else if (d.viewDoc) {
-      window.ConquerDocs.get(d.viewDoc).then(f => {
-        if (!f) { toast("That file isn't on this device anymore. Add it again from About me"); return; }
-        const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.target = "_blank"; a.rel = "noopener";
-        if (!/pdf|text|image/.test(f.type || "")) a.download = f.name;
-        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      });
-    }
+    else if (d.viewDoc) viewDoc(d.viewDoc);
     else if ("editAnswers" in d) { closeSheet(); runOnboarding(); }
     else if ("startOver" in d) {
       if (t.dataset.confirm !== "1") { t.dataset.confirm = "1"; t.textContent = "Tap again to erase everything"; return; }
@@ -756,6 +749,20 @@
   })();
 
   // ---------- Settings ----------
+  // Show a file the person added, inside the app (PDFs as pages, Word and text files as text).
+  async function viewDoc(id) {
+    const doc = ((PROFILE && PROFILE.docs) || []).find(x => x.id === id);
+    const f = await window.ConquerDocs.get(id);
+    if (!f) { toast("That file isn't on this device anymore. Add it again from About me"); return; }
+    $("#sheetBody").innerHTML = `<h2 class="p-title">${esc((doc && doc.name) || f.name)}</h2><div class="doc-view" id="docView"><p class="note">Opening…</p></div>
+      <button class="btn" data-close>Close</button>`;
+    $("#sheet").classList.add("open"); $("#sheet").setAttribute("aria-hidden", "false");
+    const el = $("#docView");
+    try {
+      if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") { el.innerHTML = ""; await window.ConquerDocs.renderPdf(f, el); }
+      else { const t = await window.ConquerDocs.read(f); el.innerHTML = ""; const pre = document.createElement("div"); pre.className = "doc-text"; pre.textContent = t; el.appendChild(pre); }
+    } catch { el.innerHTML = `<p class="note">Couldn't open this file here.</p>`; }
+  }
   // ---------- Settings tab: every answer can be changed on its own, and the deck re-ranks right away ----------
   function settingRows() {
     const P = PROFILE || {}, m = TAX.major(P.major);
