@@ -90,7 +90,7 @@
     return { hit, kw, folder };
   }
   const industryOf = j => fieldOf(j).folder;
-  const DISC = /mechanical|electrical|civil|structural|geotechnical|chemical|nurs|software|biomedical|aerospace|industrial engineer|environmental|nuclear|petroleum|pharmac|data scien|accounting|marketing|finance|sales|human resources|legal/;
+  const DISC = /mechanical|electrical|civil|structural|geotechnical|chemical|chemist|biolog|nurs|software|biomedical|aerospace|industrial engineer|environmental|nuclear|petroleum|pharmac|data scien|accounting|marketing|finance|sales|human resources|legal/;
   const UNDER = /freshm|sophomore|first[- ]year|second[- ]year|underclass|early insight|explore program|discover|undergraduate program|summer undergraduate|\bsuper\b|\breu\b|pre-?college|shelton challenge/;
   const UPPER_ONLY = /\bph\.?d\b|graduate\b|master'?s|\bmba\b|rising senior|juniors? (and|or) seniors?|graduating in|externship|extern\b/;
 
@@ -125,6 +125,10 @@
     const conflict = !!(re && DISC.test(title) && !re.test(title) && !fo.kw);
     if (conflict) goal = Math.min(goal, 10);
     const relevant = !conflict && !!(fo.hit || fo.kw || (re && re.test(title)));
+    // Skills from their resume that this kind of role asks for
+    const have = (P.highlights || []).length ? window.CONQUER_ROLES.describe(j).skills.filter(k => window.ConquerDocs.hasSkill(P.highlights, k)) : [];
+    const skillPts = relevant ? Math.min(6, have.length * 3) : 0;
+    if (skillPts) reasons.push(have.length > 1 ? `You have ${have.length} skills they want` : `You have: ${have[0].split(/ or | \(/)[0]}`);
     const offTrack = relevant ? 0 : 15;
     // Year in school: first- and second-years get programs made for them; grad-only roles drop for undergrads
     let yr = 0;
@@ -133,7 +137,8 @@
     else if (P.year === "junior" || P.year === "senior") { if (/\bph\.?d\b|\bmba\b|master'?s|- graduate\b/.test(yt)) yr = -10; }
     else if (P.year === "grad") { if (/\bph\.?d\b|graduate|master'?s|\bmba\b/.test(yt)) { yr = 8; reasons.push("For grad students"); } else if (UNDER.test(yt)) yr = -8; }
     // 3) Distance from home (20)
-    const mi = milesFromHome(j.location), max = maxMiles();
+    const isRemote = /remote/i.test(j.location + " " + (j.workplace || ""));
+    const mi = isRemote ? null : milesFromHome(j.location), max = maxMiles();
     let where = 8;
     if (/remote/i.test(j.location + " " + (j.workplace || ""))) { where = P.workplace.includes("Remote") ? 18 : 8; }
     else if (mi != null) {
@@ -157,8 +162,8 @@
     const fresh = d <= 3 ? 10 : d <= 10 ? 7 : d <= 20 ? 4 : 2;
     if (d <= 3) reasons.push("Just posted");
     const outside = mi != null && mi > max;
-    const total = Math.max(1, Math.min(99, goal + major + where + pay + fitT + fresh + yr - offTrack - (outside ? 30 : 0)));
-    return { total, reasons: reasons.slice(0, 3), industry: ind, miles: mi, outside, relevant };
+    const total = Math.max(1, Math.min(99, goal + major + where + pay + fitT + fresh + yr + skillPts - offTrack - (outside ? 30 : 0)));
+    return { total, reasons: reasons.slice(0, 3), industry: ind, miles: mi, outside, relevant, loose: !conflict && goal >= 12, remote: /remote/i.test(j.location || "") };
   }
   function fitText(j) {
     const s = j._s, bits = [];
@@ -193,6 +198,24 @@
     return j.deadlineNote ? `<span class="due soft">${esc(j.deadlineNote)}</span>` : "";
   }
 
+  // First- and second-years usually need something they can get to, so their deck goes:
+  // relevant jobs inside their distance (closest and best first), then loosely related ones inside it,
+  // then relevant ones farther out (nearest first), then everything else. Others sort by match.
+  const underclass = () => PROFILE && (PROFILE.year === "freshman" || PROFILE.year === "sophomore");
+  function deckOrder() {
+    if (!underclass()) return (a, b) => b._s.total - a._s.total;
+    const max = maxMiles() === Infinity ? 3000 : maxMiles();
+    const tier = s => !s.outside ? (s.relevant ? 0 : s.loose ? 1 : 3) : (s.relevant ? 2 : 4);
+    const near = s => s.remote || s.miles == null ? 0 : s.miles;
+    const conv = s => s.total + 20 * (1 - Math.min(1, near(s) / max));
+    return (a, b) => {
+      const ta = tier(a._s), tb = tier(b._s);
+      if (ta !== tb) return ta - tb;
+      if (ta >= 2) return near(a._s) - near(b._s) || b._s.total - a._s.total;
+      return conv(b._s) - conv(a._s);
+    };
+  }
+  window.CONQUER_DEBUG = () => JOBS.slice(0, 12).map(j => [j.title, j._s.total, j._s.miles, j._s.outside, j._s.relevant, j._s.loose]);
   function rebuildJobs() {
     const seen = new Set();
     JOBS = [...BASE, ...(state.extraJobs || [])].filter(j => !isClosed(j)).filter(j => {
@@ -200,7 +223,7 @@
       if (seen.has(j.id) || seen.has(k)) return false;
       seen.add(j.id); seen.add(k); return true;
     }).map(j => Object.assign({}, j, { _s: score(j) }));
-    JOBS.sort((a, b) => b._s.total - a._s.total);
+    JOBS.sort(deckOrder());
     JOBS.forEach((j, i) => j._rank = i + 1);
     byId = Object.fromEntries(JOBS.map(j => [j.id, j]));
   }
@@ -218,6 +241,12 @@
     (P.extras || []).forEach(x => { if (EXTRA_RE[x] && EXTRA_RE[x].test(t)) hits.push({ w: x === "Formula SAE / Baja" ? 30 : 12, label: x.replace(" (SolidWorks etc.)", "").replace(" (Python etc.)", ""), phrase: x === "Formula SAE / Baja" ? "you did Formula SAE too" : x.length < 9 ? `we both speak ${x}` : `we share ${x.toLowerCase()}` }); });
     if (home && t.includes(home)) hits.push({ w: 20, label: `${homeCity()} area`, phrase: `you're connected to ${homeCity()} like me` });
     else if (st && new RegExp(`\\b${st.trim()}\\b|${({ TX: "texas", AR: "arkansas", MI: "michigan", NC: "north carolina", CA: "california" })[st.trim().toUpperCase()] || "~~"}`, "i").test(t)) hits.push({ w: 10, label: "Same state", phrase: "we have the same home state" });
+    (P.highlights || []).forEach(h => {
+      if ((P.extras || []).includes(h.label) || h.kind === "award" || h.kind === "cert" || h.label === "Leadership role" || h.label === "Past internship") return;
+      const re = EXTRA_RE[h.label] || TAX.keywordRe(h.label.split(" / ")[0]);
+      if (re && re.test(t) && !hits.some(x => x.label === h.label)) hits.push({ w: /Formula SAE|Baja/.test(h.label) ? 30 : h.kind === "language" ? 12 : 10, label: h.label,
+        phrase: /Formula SAE|Baja/.test(h.label) ? "you did Formula SAE too" : h.kind === "language" ? `we both speak ${h.label}` : `we both have ${h.label} in common` });
+    });
     if (majorObj() && majorObj().re && majorObj().re.test(t)) hits.push({ w: 8, label: "Same field", phrase: "we're in the same field" });
     if (/recruit|talent acquisition|university relations|campus/.test(t)) hits.push({ w: 12, label: "Recruiter", phrase: "you lead hiring there" });
     if (/\bintern\b|incoming|co-op|student|recent grad|early career/.test(t)) hits.push({ w: 8, label: "Student or new hire", phrase: "you were in my shoes recently" });
@@ -282,6 +311,14 @@
   }
   // Only links known to open this exact posting: the listing it came from, plus
   // employer links that were opened and checked (j.links).
+  // Card description: what the intern does, plus the skills these postings usually ask for.
+  function roleHTML(j) {
+    const d = window.CONQUER_ROLES.describe(j);
+    return `<p class="summary"><b>What you'd do:</b> ${esc(d.does)}</p>
+        <div class="skills" aria-label="Skills they look for"><span class="lbl">Skills they look for</span>${d.skills.slice(0, 4).map(k => {
+          const has = PROFILE && window.ConquerDocs.hasSkill(PROFILE.highlights, k);
+          return `<span class="${has ? "have" : ""}">${has ? "✓ " : ""}${esc(k)}</span>`; }).join("")}</div>`;
+  }
   function applyLinks(j) {
     const src = { primary: true, c: j.source === "Indeed" ? "#2557A7" : "#14A35A", t: j.source[0], label: `Apply on ${j.source}`, sub: "The listing this came from", href: j.url };
     const extra = (j.links || []).map(l => ({ c: "#0E2240", t: "✓", label: l.label, sub: "Same posting on the employer's site", href: l.url }));
@@ -303,12 +340,24 @@
   function render() {
     if (current === "home") renderHome();
     if (current === "explore") renderExplore();
+    if (current === "settings") renderSettings();
     if (current === "more") renderMore();
     const liked = Object.values(state.decisions).filter(d => d === "like").length;
     $("#topbarSub").textContent = liked ? `${liked} saved` : "";
   }
 
   // ---------- HOME ----------
+  // About me: the files this person added and what Conquer found in them.
+  function aboutMeHTML() {
+    const P = PROFILE || {}, docs = P.docs || [], hl = P.highlights || [];
+    const slots = window.ConquerDocs.SLOTS.map(([slot, label]) => [label, docs.filter(d => d.slot === slot)]);
+    return `<section class="box about"><div class="about-head"><h2 class="h2">About me</h2>
+        <button class="pill" data-edit-step="docs">${docs.length ? "Add or change" : "Add files"}</button></div>
+      ${docs.length ? `<dl class="about-files">${slots.filter(([, d]) => d.length).map(([label, d]) => `<dt>${esc(label)}</dt><dd>${d.map(x => `${esc(x.name)}${x.placeholder ? ' <span class="ph">placeholder</span>' : ""}`).join(", ")}</dd>`).join("")}</dl>
+        ${hl.length ? `<p class="about-sub">What stands out</p><div class="skills">${hl.slice(0, 10).map(h => `<span class="have">${esc(h.label)}</span>`).join("")}${hl.length > 10 ? `<span>+${hl.length - 10} more</span>` : ""}</div>` : ""}`
+        : `<p class="note">Add your resume, portfolio or letters of recommendation. Conquer reads them on your phone and uses what stands out to rank internships and find people you have things in common with.</p>`}
+    </section>`;
+  }
   function renderHome() {
     const tracked = Object.entries(state.apps).filter(([id, a]) => a.status && byId[id]);
     const count = s => tracked.filter(([, a]) => a.status === s).length;
@@ -324,7 +373,7 @@
         <span class="bar"><i style="width:${progress(id)}%"></i></span></span>
         <span class="chip st-${a.status}">${statusLabel(a.status)}</span></button>`;
     }).join("");
-    $("#tab-home").innerHTML = topPicksHTML() + `
+    $("#tab-home").innerHTML = aboutMeHTML() + topPicksHTML() + `
       <h1 class="h1">Your applications</h1>
       <div class="stats">
         <div><b>${liked}</b><span>Saved</span></div>
@@ -395,8 +444,8 @@
   function renderExplore() {
     const q = queue();
     const el = $("#tab-explore");
-    const bar = `<div class="explore-bar"><span>${q.length} left, ranked for ${esc((PROFILE && PROFILE.first) || "you")}</span>
-      <button class="pill" data-settings>Edit my answers</button></div>`;
+    const bar = `<div class="explore-bar"><span>${q.length} left${underclass() && maxMiles() !== Infinity ? `, ${q.filter(j => !j._s.outside).length} within ${maxMiles()} mi` : `, ranked for ${esc((PROFILE && PROFILE.first) || "you")}`}</span>
+      <button class="pill" data-settings>Edit answers</button></div>`;
     if (!q.length) {
       el.innerHTML = bar + `<div class="empty"><h3>You've seen every internship</h3>
         <p>New internships are added every day${FEED_UPDATED ? ` (last update ${esc(FEED_UPDATED)})` : ""}. Check back tomorrow, or widen your distance.</p>
@@ -413,11 +462,11 @@
           <div class="grid-pos" title="Rank by match"><span>P${j._rank}</span><small>${s.total}% match</small></div></div>
         <div class="co-name">${esc(j.company)}</div>
         <h2 class="title">${esc(j.title)}</h2>
-        <div class="facts"><span class="pay">${esc(j.pay)}</span><span>${esc(j.location)}${s.miles != null ? (s.miles < 5 ? " · near you" : ` · ${s.miles} mi`) : ""}</span></div>
+        <div class="facts"><span class="pay">${esc(j.pay || "Pay not listed")}</span><span>${esc(j.location)}${s.miles != null ? (s.miles < 5 ? " · near you" : ` · ${s.miles} mi`) : ""}</span></div>
         ${s.outside ? `<div class="outside">Outside your ${maxMiles()} mi range</div>` : ""}
         ${deadlineChip(j) ? `<div class="pick-dates">${deadlineChip(j)}</div>` : ""}
-        <p class="summary">${esc(j.summary)}</p>
-        <div class="reasons">${s.reasons.map(r => `<span>${esc(r)}</span>`).join("")}</div>
+        ${roleHTML(j)}
+        <div class="reasons">${s.reasons.slice(0, 2).map(r => `<span>${esc(r)}</span>`).join("")}</div>
         ${peopleFor(j).length ? `<div class="ppl">${peopleFor(j).length} people to message here. Tap the card</div>` : ""}
         <div class="meta"><span>${esc(s.industry)}</span><span>${esc(j.source)}, ${esc(j.posted)}</span></div>
       </article>`;
@@ -628,10 +677,12 @@
       <div class="p-head">${logoHTML(j, "lg")}<div class="grow"><div class="co-name">${esc(j.company)}</div><div class="s">${esc(j.location)}</div></div>
         <div class="grid-pos"><span>P${j._rank}</span><small>${s.total}% match</small></div></div>
       <h2 class="p-title">${esc(j.title)}</h2>
-      <div class="facts"><span class="pay">${esc(j.pay)}</span><span>${esc(s.industry)}</span></div>
+      <div class="facts"><span class="pay">${esc(j.pay || "Pay not listed")}</span><span>${esc(s.industry)}</span></div>
       <div class="pick-dates">${deadlineChip(j)}${postedLabel(j) ? `<span class="posted">${esc(postedLabel(j))}</span>` : ""}</div>
       <div class="reasons">${s.reasons.map(r => `<span>${esc(r)}</span>`).join("")}</div>
-      <section class="box"><h3>About the role</h3><p>${esc(j.summary)}</p></section>
+      ${(() => { const d = window.CONQUER_ROLES.describe(j); return `<section class="box"><h3>What you'd do</h3><p>${esc(d.does)}</p>${d.extra ? `<p>${esc(d.extra)}</p>` : ""}
+        <h3>Skills they look for</h3><div class="skills">${d.skills.map(k => `<span>${esc(k)}</span>`).join("")}</div>
+        ${d.typical ? `<p class="note">Based on what this kind of role usually involves. Open the listing for the exact duties and requirements.</p>` : ""}</section>`; })()}
       <section class="box fit"><h3>Why it fits you</h3><p>${esc(fitText(j))}</p></section>
       ${opts.preview && !liked ? `${opts.pick ? applyBox : ""}${peopleBox}
         <button class="btn primary" data-like-from-sheet="${id}">Save this internship</button>
@@ -646,10 +697,11 @@
 
   // ---------- Events ----------
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-open],[data-go],[data-swipe],[data-undo],[data-close],[data-start],[data-step],[data-remove],[data-like-from-sheet],[data-reset-passed],[data-industry],[data-copy],[data-open-pick],[data-settings],[data-edit-answers],[data-start-over]");
+    const t = e.target.closest("[data-open],[data-go],[data-swipe],[data-undo],[data-close],[data-start],[data-step],[data-remove],[data-like-from-sheet],[data-reset-passed],[data-industry],[data-copy],[data-open-pick],[data-settings],[data-edit-answers],[data-start-over],[data-edit-step]");
     if (!t) return;
     const d = t.dataset;
     if ("settings" in d) openSettings();
+    else if (d.editStep) editAnswer(d.editStep);
     else if ("editAnswers" in d) { closeSheet(); runOnboarding(); }
     else if ("startOver" in d) {
       if (t.dataset.confirm !== "1") { t.dataset.confirm = "1"; t.textContent = "Tap again to erase everything"; return; }
@@ -695,25 +747,63 @@
   })();
 
   // ---------- Settings ----------
-  function openSettings() {
-    const P = PROFILE || {};
-    $("#sheetBody").innerHTML = `<h2 class="p-title">Your answers</h2>
-      <section class="box"><dl class="answers">
-        <dt>Name</dt><dd>${esc(P.first || "")}${P.school ? `, ${esc(P.school)}` : ""}</dd>
-        <dt>Studying</dt><dd>${esc(P.major || "")}</dd>
-        <dt>Home</dt><dd>${esc((P.home && P.home.label) || "")}</dd>
-        <dt>Distance</dt><dd>${P.maxMiles == null ? "Anywhere" : `Up to ${P.maxMiles} miles`}</dd>
-        <dt>Year</dt><dd>${esc((TAX.years.find(y => y[0] === P.year) || [, ""])[1])}</dd>
-        <dt>Fields</dt><dd>${esc([...(P.fields || []), ...(P.keywords || []).map(k => `“${k}”`)].join(", "))}</dd>
-        <dt>Work</dt><dd>${esc((P.workplace || []).join(", "))}</dd></dl></section>
-      <button class="btn primary" data-edit-answers>Edit my answers</button>
-      <button class="btn quiet" data-start-over>Start over (erase everything)</button>
-      <p class="note">${esc($("#syncNote").textContent || "")}. Conquer beta keeps your answers and saved internships on this device. Nobody else can see them.</p>`;
-    $("#sheet").classList.add("open"); $("#sheet").setAttribute("aria-hidden", "false");
+  // ---------- Settings tab: every answer can be changed on its own, and the deck re-ranks right away ----------
+  function settingRows() {
+    const P = PROFILE || {}, m = TAX.major(P.major);
+    const terms = (P.terms || []).includes("any") ? "Any time" : (P.terms || []).map(t => t.replace(/\b\w/g, c => c.toUpperCase())).join(", ");
+    const coop = { prefer: "Yes, I'd like a co-op", open: "Open to it", avoid: "No co-ops" }[P.coop] || "";
+    return [
+      ["you", "Name and school", `${P.first || ""}${P.school ? `, ${P.school}` : ""}`],
+      ["year", "Year in school", (TAX.years.find(y => y[0] === P.year) || [, ""])[1]],
+      ["major", "Major", m ? m.name : P.major || "", "Changing it also asks your fields again"],
+      ["ind", "Fields and keywords", [...(P.fields || []), ...(P.keywords || []).map(k => `“${k}”`)].join(", ")],
+      ["home", "Home city", (P.home && P.home.label) || ""],
+      ["dist", "Distance", P.maxMiles == null ? "Anywhere" : `Up to ${P.maxMiles} miles`],
+      ["when", "When you can work", terms],
+      ["coop", "Co-ops", coop],
+      ["work", "Work setup", (P.workplace || []).join(", ")],
+      ["docs", "Resume and files", (P.docs || []).length ? `${P.docs.length} file${P.docs.length > 1 ? "s" : ""}, ${(P.highlights || []).length} things stand out` : "None added (optional)"]
+    ];
+  }
+  function renderSettings() {
+    const el = $("#tab-settings");
+    if (!el) return;
+    el.innerHTML = `<h1 class="h1">Settings</h1>
+      <p class="page-sub">Change any answer. Your deck and weekly top 5 re-rank as soon as you save.</p>
+      <section class="box set-list"><h3>Your answers</h3>
+        ${settingRows().map(([k, label, val, hint]) => `<button class="set-row" data-edit-step="${k}">
+          <span class="set-l">${esc(label)}</span><span class="set-v">${esc(val || "Not answered")}</span>
+          ${hint ? `<span class="set-h">${esc(hint)}</span>` : ""}<span class="set-go" aria-hidden="true">Change</span></button>`).join("")}
+      </section>
+      <section class="box"><h3>Your data</h3>
+        <p class="note">${esc($("#syncNote") ? $("#syncNote").textContent : "")}. Conquer beta keeps your answers and saved internships on this device. Nobody else can see them.</p>
+        <button class="btn" data-edit-answers>Go through all the questions again</button>
+        <button class="btn quiet" data-start-over>Start over (erase everything)</button></section>
+      <p class="note">Conquer beta. Internship list updated ${esc(FEED_UPDATED || window.CONQUER_SNAPSHOT_DATE || "")}.</p>`;
+  }
+  const openSettings = () => show("settings");
+  // Questions that depend on each other open together.
+  const EDIT_GROUPS = { major: ["major", "ind"], home: ["home", "dist"] };
+  function editAnswer(key) {
+    const before = JOBS.filter(j => !j._s.outside).length, back = current;
+    window.ConquerOnboarding.start(PROFILE, JOBS, profile => {
+      PROFILE = profile; state.profile = profile; state.picks = null; save();
+      rebuildJobs(); show(back);
+      const inRange = JOBS.filter(j => !j._s.outside).length;
+      toast(inRange !== before ? `Saved. ${inRange} internships now inside your distance` : `Saved. Re-ranked ${JOBS.length} internships for you`);
+    }, { keys: EDIT_GROUPS[key] || [key], onCancel: () => show(back) });
+  }
+  // Files saved for this person in their private database folder (e.g. placeholders Claude added) fill About me once.
+  let PREFILL = null;
+  function applyPrefill() {
+    if (!PREFILL || !PROFILE || (PROFILE.docs || []).length || state.prefillUsed) return;
+    if (!Array.isArray(PREFILL.docs) || !PREFILL.docs.length) return;
+    PROFILE = Object.assign({}, PROFILE, { docs: PREFILL.docs, highlights: window.ConquerDocs.merge([PROFILE.highlights || [], PREFILL.highlights || []]) });
+    state.profile = PROFILE; state.prefillUsed = true; save();
   }
   function runOnboarding() {
     window.ConquerOnboarding.start(PROFILE, JOBS, profile => {
-      PROFILE = profile; state.profile = profile; state.picks = null; save();
+      PROFILE = profile; state.profile = profile; state.picks = null; applyPrefill(); save();
       rebuildJobs(); show("explore");
       toast(`Ranked ${JOBS.length} internships for you`);
     });
@@ -750,6 +840,10 @@
           PROFILE = state.profile || PROFILE;
         }
       }
+      try {
+        const ab = await db.doc("data/users/" + uid + "/about").get();
+        if (ab.exists) { PREFILL = ab.data(); applyPrefill(); }
+      } catch {}
       cloudRef = ref; rebuildJobs(); render();
       if (!snap.exists || (state.updatedAt || 0) > ((snap.data() || {}).updatedAt || 0)) flush(); else setSync("Synced across your devices");
     } catch { setSync("Saved on this device"); }

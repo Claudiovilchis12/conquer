@@ -16,7 +16,7 @@ window.CONQUER_TAX = (() => {
   const PHARMA = F("Pharma & biotech", "Drugs, biologics, cell therapy", /pharma|biotech|biologic|drug|therapeut|vaccine|viral vector|cell therapy|\bgene\b|cmc|genentech|vertex|sanofi|abbvie|alexion|pfizer|merck|amgen|lilly|bristol|regeneron|biogen|arcus/);
   const CONSTR = F("Construction", "Building sites, project engineering", /construction|field engineer|project engineer|contractor|builder|homebuilding|kiewit|turner|balfour|big d|skanska/);
   const WATER = F("Water & environment", "Water, wastewater, remediation", /water|wastewater|stormwater|environmental|remediation|hydro|sustainab|climate/);
-  const SOFTWARE = F("Software engineering", "Apps, backend, full stack", /software|developer|full ?stack|backend|front ?end|web|mobile|ios|android|devops|cloud|platform engineer/);
+  const SOFTWARE = F("Software engineering", "Apps, backend, full stack", /software|developer|full ?stack|backend|front ?end|\bweb\b|mobile app|\bios\b|android|devops|cloud|platform engineer/);
   const AI = F("AI & machine learning", "Models, ML engineering", /\bai\b|artificial intelligence|machine learning|\bml\b|deep learning|\bllm\b|\bnlp\b|computer vision|student researcher/);
   const DATA = F("Data science & analytics", "Analysis, dashboards, stats", /data|analytics|analyst|statistic|\bbi\b|business intelligence|insight/);
   const RESEARCH = F("Research labs", "University and national labs", /research|laborator|\blab\b|institute|national lab|undergraduate program|reu|super\b|ucar/);

@@ -205,3 +205,32 @@ textarea.notes { min-height: 84px; resize: vertical; }
 .answers { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0; }
 .answers dt { font: 700 15px var(--display); color: var(--steel); }
 .answers dd { margin: 0; font-weight: 600; }
+/* What you'd do + skills */
+.swipe-card .summary b, .box h3 + p b { color: var(--livery); }
+.skills { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.skills .lbl { flex-basis: 100%; font: 700 13px var(--display, inherit); color: var(--steel, #5B6B80); letter-spacing: .02em; }
+.skills span:not(.lbl) { background: #E9EDF2; color: var(--livery, #0E2240); border-radius: 8px; padding: 4px 9px; font-size: 13px; font-weight: 600; }
+.box .skills { margin-bottom: 6px; }
+/* Settings tab */
+.tabbar { grid-template-columns: repeat(4, 1fr); }
+.tabbar button { font-size: 13px; }
+.page-sub { color: var(--steel); margin: 0 2px 14px; }
+.set-list { padding-bottom: 4px; }
+.set-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "l go" "v go" "h go"; align-items: center; width: 100%;
+  text-align: left; padding: 12px 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; gap: 2px 12px; }
+.set-row:first-of-type { border-top: 0; }
+.set-l { grid-area: l; font: 700 13px var(--display); color: var(--steel); letter-spacing: .02em; }
+.set-v { grid-area: v; font-weight: 600; color: var(--ink, #0E2240); }
+.set-h { grid-area: h; font-size: 12px; color: var(--steel); }
+.set-go { grid-area: go; font: 700 14px var(--display); color: var(--livery); background: #E9EDF2; border-radius: 999px; padding: 6px 12px; }
+.set-row:focus-visible { outline: 3px solid var(--pole); outline-offset: 2px; border-radius: 8px; }
+.skills span.have { background: #DDF2E5; color: #0B6B39; }
+.about { margin-bottom: 18px; }
+.about-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.about-head .h2 { margin: 0; }
+.about-files { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 10px 0 6px; }
+.about-files dt { color: var(--steel); font-weight: 700; font-size: 14px; }
+.about-files dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.about-sub { margin: 10px 0 0; color: var(--steel); font-weight: 700; font-size: 14px; }
+.ph { background: #FFF4D1; color: #7A5A00; border-radius: 6px; padding: 1px 6px; font-size: 12px; font-weight: 700; }
+.tabbar button span { white-space: nowrap; font-size: 12.5px; }

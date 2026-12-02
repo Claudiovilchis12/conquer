@@ -100,3 +100,18 @@
 .compact .tile b { font-size: 17px; }
 .compact .tile small { font-size: 12px; }
 .ob .lap { white-space: nowrap; }
+/* Resume step */
+.docs .doc-slot { background: #fff; border-radius: 14px; padding: 12px 14px; margin: 0 0 10px; box-shadow: 0 1px 0 var(--line, #DCE2EA); }
+.docs .doc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.docs .doc-head b { display: block; font: 700 18px var(--display); color: var(--livery); }
+.docs .doc-head small { color: var(--steel); font-size: 13px; }
+.docs .doc-add { min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; font-size: 16px; }
+.docs .doc-add:focus-within { outline: 3px solid var(--pole); outline-offset: 2px; }
+.docs .doc-file { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #E9EDF2; }
+.docs .doc-file span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.docs .doc-file small { color: var(--steel); }
+.docs .doc-file .chip { min-height: 32px; padding: 2px 10px; }
+.docs .doc-status { min-height: 20px; color: var(--livery); font-weight: 600; margin: 4px 2px; }
+.docs .standouts .so-row { margin: 8px 0; }
+.docs .standouts small { display: block; color: var(--steel); font-weight: 700; margin-bottom: 4px; }
+.chip.on { background: #DDF2E5; color: #0B6B39; }

@@ -51,8 +51,28 @@ window.CONQUER_GEO = (() => {
     or: [44.0, -120.5], ma: [42.3, -71.8], ny: [42.9, -75.5], md: [39.0, -76.8], co: [39.0, -105.5], az: [34.2, -111.7], ut: [39.3, -111.7],
     nv: [39.3, -116.6], mo: [38.4, -92.5], ne: [41.5, -99.8], wi: [44.6, -89.9], nm: [34.4, -106.1], ks: [38.5, -98.4], ia: [42.0, -93.5],
     ky: [37.5, -85.3], dc: [38.907, -77.037] };
+  // More cities from the nationwide feed, and every state's center as a fallback.
+  Object.assign(C, { "apopka, fl": [28.68, -81.51], "bala-cynwyd, pa": [40.01, -75.23], "beaverton, or": [45.49, -122.80], "bellevue, wa": [47.61, -122.20],
+    "bloomington, mn": [44.84, -93.30], "broomfield, co": [39.92, -105.09], "cambridge, ma": [42.37, -71.11], "canton, mi": [42.31, -83.48], "cary, nc": [35.79, -78.78],
+    "chelmsford, ma": [42.60, -71.37], "colmar, pa": [40.27, -75.25], "cranberry township, pa": [40.68, -80.11], "delaware, oh": [40.30, -83.07],
+    "east farmingdale, ny": [40.73, -73.42], "eden prairie, mn": [44.85, -93.47], "edina, mn": [44.89, -93.35], "edison, nj": [40.52, -74.41], "elkridge, md": [39.21, -76.71],
+    "evanston, il": [42.05, -87.69], "fairfax, va": [38.85, -77.31], "falls church, va": [38.88, -77.17], "foster city, ca": [37.56, -122.27], "fremont, ca": [37.55, -121.99],
+    "greenfield, in": [39.79, -85.77], "greenwood village, co": [39.62, -104.95], "hayward, ca": [37.67, -122.08], "herndon, va": [38.97, -77.39], "irwindale, ca": [34.11, -117.94],
+    "jersey city, nj": [40.73, -74.08], "la grange, il": [41.81, -87.87], "la jolla, ca": [32.84, -117.27], "lisle, il": [41.80, -88.07], "lone tree, co": [39.55, -104.89],
+    "long beach, ca": [33.77, -118.19], "madison heights, mi": [42.49, -83.11], "merrillville, in": [41.48, -87.33], "moon township, pa": [40.52, -80.21], "moorestown, nj": [39.97, -74.95],
+    "morgan, ut": [41.04, -111.68], "natrona heights, pa": [40.62, -79.72], "palo alto, ca": [37.44, -122.14], "pasadena, ca": [34.15, -118.14], "plymouth, mn": [45.01, -93.46],
+    "princeton, nj": [40.36, -74.66], "redmond, wa": [47.67, -122.12], "rosemont, il": [41.99, -87.87], "rosemount, mn": [44.74, -93.13], "shakopee, mn": [44.80, -93.53],
+    "somerset, nj": [40.50, -74.49], "somerville, ma": [42.39, -71.10], "south san francisco, ca": [37.65, -122.41], "springfield, va": [38.79, -77.19], "sterling, va": [39.01, -77.43],
+    "swedesboro, nj": [39.75, -75.31], "tempe, az": [33.43, -111.94], "valencia, pa": [40.68, -79.99], "vienna, va": [38.90, -77.27], "waltham, ma": [42.38, -71.24],
+    "washington, pa": [40.17, -80.25], "westerville, oh": [40.13, -82.93], "westminster, co": [39.84, -105.04], "westville, nj": [39.87, -75.13], "westwood, ma": [42.21, -71.22],
+    "white bear township, mn": [45.09, -93.01], "willowbrook, il": [41.77, -87.94] });
+  const ALL_STATES = { nj: [40.1, -74.5], ct: [41.6, -72.7], ri: [41.7, -71.5], de: [39.0, -75.5], wv: [38.6, -80.6], vt: [44.0, -72.7], me: [45.3, -69.2],
+    sc: [33.8, -80.9], ga: [32.7, -83.4], ms: [32.7, -89.7], la: [31.1, -92.0], ok: [35.5, -97.5], in: [39.9, -86.3], il: [40.0, -89.2], mi: [43.6, -84.7],
+    wa: [47.4, -120.5], ca: [37.2, -119.5], id: [44.1, -114.7], mt: [47.0, -109.6], wy: [43.0, -107.5], nd: [47.5, -100.5], sd: [44.4, -100.2], ak: [61.2, -149.9],
+    hi: [21.3, -157.8], tx: [31.0, -97.6], nc: [35.6, -79.4], ar: [34.9, -92.4] };
+  Object.keys(ALL_STATES).forEach(k => { if (!STATE_CENTER[k]) STATE_CENTER[k] = ALL_STATES[k]; });
   function norm(loc) {
-    let s = String(loc || "").toLowerCase().replace(/\s+/g, " ").trim();
+    let s = String(loc || "").toLowerCase().replace(/\(remote\)|\(hybrid\)/g, "").replace(/\s+/g, " ").trim();
     const m = s.match(/^(.*?),\s*([a-z .]+)$/);
     if (!m) return { key: s, st: ST[s] || (s.length === 2 ? s : null) };
     let st = m[2].trim(); st = ST[st] || st;

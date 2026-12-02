@@ -16,7 +16,8 @@ window.ConquerOnboarding = (() => {
   const tier = m => m <= 30 ? "Stay local" : m <= 60 ? "Live at home" : m <= 150 ? "Day drive" : m <= 400 ? "Weekend drive" : m <= 1000 ? "Willing to move" : "Anywhere";
   const fmtMiles = m => m === Infinity ? "Any" : m;
 
-  let P, FEED, done, at = 0;
+  let docBusy = false, docMsg = "";
+  let P, FEED, done, cancel, at = 0, SEQ = null, pos = 0; // SEQ = step indexes when editing a few answers from Settings
 
   function floatStyle(i) {
     const r = n => ((Math.sin(i * 12.9898 + n * 78.233) * 43758.5453) % 1 + 1) % 1;
@@ -143,10 +144,45 @@ window.ConquerOnboarding = (() => {
     { key: "work", title: "Where do you want to work?", sub: "In person is usually best for a first internship.",
       ok: () => P.workplace.length > 0,
       html: () => `<div class="stage">${tiles(WORK.map(([n, d]) => [n, n, d]), v => P.workplace.includes(v), "work")}</div>` },
-    { key: "extras", title: "What sets you apart?", sub: "Optional. Used to find people you have something in common with.",
-      ok: () => true,
-      html: () => `<div class="stage compact">${tiles(TAX.extrasFor(P.major), v => P.extras.includes(v), "extra")}</div>` },
-    { key: "done", title: "Your setup", sub: "Conquer ranks every internship with this. Change it any time from the gear button.",
+    { key: "docs", title: "Add your resume (optional)",
+      sub: "Conquer reads your files right here on your phone and pulls out what could stand out, like teams, tools, certifications and languages. Nothing gets uploaded. Skip it if you don't have one yet.",
+      next: () => P.docs.length ? "Next" : "Skip for now",
+      ok: () => !docBusy,
+      html: () => {
+        const D = window.ConquerDocs;
+        const hl = P.highlights || [];
+        const groups = Object.keys(D.KIND_NAMES).map(k => [D.KIND_NAMES[k], hl.filter(h => h.kind === k)]).filter(g => g[1].length);
+        return `<div class="stage docs">
+          ${D.SLOTS.map(([slot, label, hint]) => {
+            const mine = P.docs.filter(d => d.slot === slot);
+            return `<div class="doc-slot"><div class="doc-head"><div><b>${esc(label)}</b><small>${esc(hint)}</small></div>
+              <label class="ob-btn add doc-add">${mine.length && slot === "resume" ? "Replace" : "Add file"}<input type="file" accept=".pdf,.docx,.txt,.md,application/pdf" data-slot="${slot}" ${slot === "letters" || slot === "other" ? "multiple" : ""} hidden></label></div>
+              ${mine.map(d => `<div class="doc-file"><span>${esc(d.name)}</span><small>${d.found.length ? `${d.found.length} found` : "Nothing new found"}</small><button type="button" class="chip" data-rmdoc="${esc(d.id)}" aria-label="Remove ${esc(d.name)}">×</button></div>`).join("")}</div>`;
+          }).join("")}
+          <p class="doc-status" id="docStatus" aria-live="polite">${esc(docMsg)}</p>
+          ${groups.length ? `<div class="standouts"><h2 class="grp">What stands out</h2>${groups.map(([name, list]) => `<div class="so-row"><small>${esc(name)}</small><div class="kw-chips">${list.map(h => `<span class="chip on">${esc(h.label)}</span>`).join("")}</div></div>`).join("")}</div>` : ""}
+          <p class="hint">PDF, Word (.docx) or text files. Personal feedback on your resume is coming later with Conquer Pro.</p></div>`;
+      },
+      wire: () => {
+        document.querySelectorAll('#onboard input[type=file][data-slot]').forEach(inp => inp.addEventListener("change", async () => {
+          const files = [...inp.files]; if (!files.length) return;
+          docBusy = true; docMsg = `Reading ${files.length > 1 ? `${files.length} files` : files[0].name}…`; show();
+          for (const f of files) {
+            try {
+              const text = await window.ConquerDocs.read(f);
+              const found = window.ConquerDocs.scan(text);
+              if (inp.dataset.slot === "resume") P.docs = P.docs.filter(d => d.slot !== "resume");
+              P.docs.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, slot: inp.dataset.slot, name: f.name, size: f.size, addedAt: new Date().toISOString(), found });
+              docMsg = found.length ? `Found ${found.length} things in ${f.name}.` : `Read ${f.name}, but didn't spot anything new. That's okay.`;
+            } catch (err) {
+              docMsg = /read PDF|15 MB/.test(err.message) ? err.message : `Couldn't read ${f.name}. Try saving it as a PDF.`;
+            }
+          }
+          P.highlights = window.ConquerDocs.merge(P.docs.map(d => d.found));
+          docBusy = false; show();
+        }));
+      } },
+    { key: "done", title: "Your setup", sub: "Conquer ranks every internship with this. Change any answer from the Settings tab.",
       ok: () => true, next: "Start swiping",
       html: () => `<div class="stage"><dl class="ob-sheet">
         <dt>You</dt><dd>${esc(P.first)}${P.school ? `, ${esc(P.school)}` : ""}</dd>
@@ -158,25 +194,29 @@ window.ConquerOnboarding = (() => {
         <dt>When</dt><dd>${esc(P.terms.map(t => (TERMS.find(x => x[0] === t) || [, t])[1]).join(", "))}</dd>
         <dt>Co-ops</dt><dd>${esc((COOP.find(x => x[0] === P.coop) || [, ""])[1])}</dd>
         <dt>Work</dt><dd>${esc(P.workplace.join(", "))}</dd>
-        ${P.extras.length ? `<dt>Extras</dt><dd>${esc(P.extras.join(", "))}</dd>` : ""}</dl>
+        <dt>Files</dt><dd>${P.docs.length ? esc(P.docs.map(d => d.name).join(", ")) : "None yet. Add them any time from Home"}</dd>
+        ${(P.highlights || []).length ? `<dt>Stands out</dt><dd>${esc(P.highlights.map(h => h.label).join(", "))}</dd>` : ""}</dl>
         <p class="hint">${inRange()} of ${FEED.length} internships in today's feed are inside your distance.</p></div>` }
   ];
-  const ORDER = ["welcome", "you", "year", "major", "ind", "home", "dist", "when", "coop", "work", "extras", "done"];
+  const ORDER = ["welcome", "you", "year", "major", "ind", "home", "dist", "when", "coop", "work", "docs", "done"];
+  STEPS.splice(STEPS.findIndex(x => x.key === "extras"), STEPS.some(x => x.key === "extras") ? 1 : 0);
   STEPS.sort((x, y) => ORDER.indexOf(x.key) - ORDER.indexOf(y.key));
   const laps = STEPS.filter(s => !s.noLap).length;
 
   function sync() {
     const s = STEPS[at];
     $("obNext").disabled = !s.ok();
-    $("obNext").textContent = s.next || "Next";
-    $("obBack").hidden = at === 0;
+    const nx = typeof s.next === "function" ? s.next() : s.next;
+    $("obNext").textContent = SEQ ? (pos === SEQ.length - 1 ? "Save" : "Next") : (nx || "Next");
+    $("obBack").textContent = SEQ && pos === 0 ? "Cancel" : "Back";
+    $("obBack").hidden = !SEQ && at === 0;
   }
   function show() {
     const s = STEPS[at];
     const lapNo = STEPS.slice(0, at + 1).filter(x => !x.noLap).length;
-    $("obLap").textContent = s.noLap ? "Beta" : `Lap ${lapNo} / ${laps}`;
+    $("obLap").textContent = SEQ ? (SEQ.length > 1 ? `Editing ${pos + 1} / ${SEQ.length}` : "Editing") : s.noLap ? "Beta" : `Lap ${lapNo} / ${laps}`;
     const lapSteps = STEPS.filter(x => !x.noLap);
-    $("obLights").innerHTML = lapSteps.map((x, i) => `<i class="${i < lapNo - 1 ? "done" : i === lapNo - 1 && !s.noLap ? "on" : ""}"></i>`).join("");
+    $("obLights").innerHTML = SEQ ? "" : lapSteps.map((x, i) => `<i class="${i < lapNo - 1 ? "done" : i === lapNo - 1 && !s.noLap ? "on" : ""}"></i>`).join("");
     const el = $("obScreen"); el.style.animation = "none"; void el.offsetWidth; el.style.animation = "";
     const val = x => typeof x === "function" ? x() : x;
     el.innerHTML = (s.title ? `<div class="q"><h1>${esc(val(s.title))}</h1><p>${esc(val(s.sub))}</p></div>` : "") + s.html();
@@ -190,6 +230,7 @@ window.ConquerOnboarding = (() => {
     const t = e.target.closest("#onboard .tile, #onboard .chip"); if (!t) return;
     const d = t.dataset;
     if (d.city) { $("homeIn").value = d.city; $("homeIn").dispatchEvent(new Event("input")); return; }
+    if (d.rmdoc) { P.docs = P.docs.filter(x => x.id !== d.rmdoc); P.highlights = window.ConquerDocs.merge(P.docs.map(x => x.found)); docMsg = ""; show(); return; }
     if (d.kw != null) { P.keywords = P.keywords.filter(k => k !== d.kw); show(); return; }
     if (d.year) P.year = d.year;
     if (d.major && d.major !== P.major) {
@@ -206,16 +247,18 @@ window.ConquerOnboarding = (() => {
     show();
   }
 
-  function start(profile, jobs, onDone) {
+  // opts.keys: only show these questions (from Settings), ending with Save; opts.onCancel runs on Cancel.
+  function start(profile, jobs, onDone, opts = {}) {
     P = JSON.parse(JSON.stringify(profile || {}));
-    P = Object.assign({ first: "", school: "", year: "", major: "", fields: [], keywords: [], home: { label: "", ll: null }, maxMiles: 150, terms: [], coop: "", workplace: [], extras: [] }, P);
+    P = Object.assign({ first: "", school: "", year: "", major: "", fields: [], keywords: [], home: { label: "", ll: null }, maxMiles: 150, terms: [], coop: "", workplace: [], extras: [], docs: [], highlights: [] }, P);
     if (P.major && !TAX.major(P.major)) P.major = "";
     else if (P.major) P.major = TAX.major(P.major).name; // old combined majors map to the new list
     delete P.industries;
     if (P.maxMiles == null) P.maxMiles = Infinity;
-    FEED = jobs; done = onDone;
+    FEED = jobs; done = onDone; cancel = opts.onCancel || null;
+    SEQ = opts.keys ? opts.keys.map(k => STEPS.findIndex(x => x.key === k)).filter(i => i >= 0) : null; pos = 0;
     // Returning users skip the welcome screen; people from the first beta (no year/fields yet) resume where the new questions start.
-    at = !(profile && profile.first) ? 0 : !P.year ? STEPS.findIndex(x => x.key === "year") : !(P.fields.length || P.keywords.length) ? STEPS.findIndex(x => x.key === "ind") : 1;
+    at = SEQ ? SEQ[0] : !(profile && profile.first) ? 0 : !P.year ? STEPS.findIndex(x => x.key === "year") : !(P.fields.length || P.keywords.length) ? STEPS.findIndex(x => x.key === "ind") : 1;
     const root = $("onboard");
     root.hidden = false;
     root.innerHTML = `<div class="ob">
@@ -225,9 +268,13 @@ window.ConquerOnboarding = (() => {
       <nav class="controls"><button class="ob-btn back" id="obBack" type="button">Back</button><button class="ob-btn go" id="obNext" type="button">Next</button></nav>
       <datalist id="obCities">${GEO.cities.map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>`;
     root.onclick = onClick;
-    $("obBack").onclick = () => { if (at > 0) { at--; show(); } };
+    const close = () => { root.hidden = true; root.innerHTML = ""; };
+    $("obBack").onclick = () => {
+      if (SEQ) { if (pos > 0) { at = SEQ[--pos]; show(); } else { close(); if (cancel) cancel(); } return; }
+      if (at > 0) { at--; show(); }
+    };
     $("obNext").onclick = () => {
-      if (at < STEPS.length - 1) { at++; show(); return; }
+      if (SEQ ? pos < SEQ.length - 1 : at < STEPS.length - 1) { if (SEQ) at = SEQ[++pos]; else at++; show(); return; }
       root.hidden = true; root.innerHTML = "";
       done(Object.assign({}, P, { maxMiles: P.maxMiles === Infinity ? null : P.maxMiles, savedAt: new Date().toISOString() }));
     };
