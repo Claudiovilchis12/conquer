@@ -171,8 +171,10 @@ window.ConquerOnboarding = (() => {
             try {
               const text = await window.ConquerDocs.read(f);
               const found = window.ConquerDocs.scan(text);
-              if (inp.dataset.slot === "resume") P.docs = P.docs.filter(d => d.slot !== "resume");
-              P.docs.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, slot: inp.dataset.slot, name: f.name, size: f.size, addedAt: new Date().toISOString(), found });
+              if (inp.dataset.slot === "resume") { P.docs.filter(d => d.slot === "resume" && d.local).forEach(d => window.ConquerDocs.drop(d.id)); P.docs = P.docs.filter(d => d.slot !== "resume"); }
+              const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+              const kept = await window.ConquerDocs.keep(id, f);
+              P.docs.push({ id, slot: inp.dataset.slot, name: f.name, size: f.size, addedAt: new Date().toISOString(), found, local: kept });
               docMsg = found.length ? `Found ${found.length} things in ${f.name}.` : `Read ${f.name}, but didn't spot anything new. That's okay.`;
             } catch (err) {
               docMsg = /read PDF|15 MB/.test(err.message) ? err.message : `Couldn't read ${f.name}. Try saving it as a PDF.`;
@@ -230,7 +232,7 @@ window.ConquerOnboarding = (() => {
     const t = e.target.closest("#onboard .tile, #onboard .chip"); if (!t) return;
     const d = t.dataset;
     if (d.city) { $("homeIn").value = d.city; $("homeIn").dispatchEvent(new Event("input")); return; }
-    if (d.rmdoc) { P.docs = P.docs.filter(x => x.id !== d.rmdoc); P.highlights = window.ConquerDocs.merge(P.docs.map(x => x.found)); docMsg = ""; show(); return; }
+    if (d.rmdoc) { window.ConquerDocs.drop(d.rmdoc); P.docs = P.docs.filter(x => x.id !== d.rmdoc); P.highlights = window.ConquerDocs.merge(P.docs.map(x => x.found)); docMsg = ""; show(); return; }
     if (d.kw != null) { P.keywords = P.keywords.filter(k => k !== d.kw); show(); return; }
     if (d.year) P.year = d.year;
     if (d.major && d.major !== P.major) {

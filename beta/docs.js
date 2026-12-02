@@ -116,5 +116,20 @@ window.ConquerDocs = (() => {
     const s = ` ${skill.toLowerCase().replace(/[(),/]/g, " ")} `;
     return (highlights || []).some(h => TOOL_WORDS[h.label] && s.includes(TOOL_WORDS[h.label]));
   }
-  return { SLOTS, read, scan, merge, hasSkill, KIND_NAMES };
+  // ---- Keeping the file on this device so "About me" can open it ----
+  const idb = () => new Promise((res, rej) => {
+    const r = indexedDB.open("conquer-files", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("files");
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  async function keep(id, file) {
+    try { const db = await idb(); await new Promise((res, rej) => { const t = db.transaction("files", "readwrite"); t.objectStore("files").put(file, id); t.oncomplete = res; t.onerror = () => rej(t.error); }); return true; }
+    catch { return false; }
+  }
+  async function get(id) {
+    try { const db = await idb(); return await new Promise((res, rej) => { const q = db.transaction("files").objectStore("files").get(id); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }); }
+    catch { return null; }
+  }
+  async function drop(id) { try { const db = await idb(); db.transaction("files", "readwrite").objectStore("files").delete(id); } catch {} }
+  return { SLOTS, read, scan, merge, hasSkill, KIND_NAMES, keep, get, drop };
 })();

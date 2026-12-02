@@ -234,3 +234,4 @@ textarea.notes { min-height: 84px; resize: vertical; }
 .about-sub { margin: 10px 0 0; color: var(--steel); font-weight: 700; font-size: 14px; }
 .ph { background: #FFF4D1; color: #7A5A00; border-radius: 6px; padding: 1px 6px; font-size: 12px; font-weight: 700; }
 .tabbar button span { white-space: nowrap; font-size: 12.5px; }
+.doc-link { color: var(--livery); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; padding: 0; text-align: left; }

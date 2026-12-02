@@ -353,7 +353,8 @@
     const slots = window.ConquerDocs.SLOTS.map(([slot, label]) => [label, docs.filter(d => d.slot === slot)]);
     return `<section class="box about"><div class="about-head"><h2 class="h2">About me</h2>
         <button class="pill" data-edit-step="docs">${docs.length ? "Add or change" : "Add files"}</button></div>
-      ${docs.length ? `<dl class="about-files">${slots.filter(([, d]) => d.length).map(([label, d]) => `<dt>${esc(label)}</dt><dd>${d.map(x => `${esc(x.name)}${x.placeholder ? ' <span class="ph">placeholder</span>' : ""}`).join(", ")}</dd>`).join("")}</dl>
+      ${docs.length ? `<dl class="about-files">${slots.filter(([, d]) => d.length).map(([label, d]) => `<dt>${esc(label)}</dt><dd>${d.map(x => /^https:\/\//.test(x.url || "") ? `<a class="doc-link" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`
+          : x.local ? `<button class="doc-link" data-view-doc="${esc(x.id)}">${esc(x.name)}</button>` : esc(x.name)).join("<br>")}</dd>`).join("")}</dl>
         ${hl.length ? `<p class="about-sub">What stands out</p><div class="skills">${hl.slice(0, 10).map(h => `<span class="have">${esc(h.label)}</span>`).join("")}${hl.length > 10 ? `<span>+${hl.length - 10} more</span>` : ""}</div>` : ""}`
         : `<p class="note">Add your resume, portfolio or letters of recommendation. Conquer reads them on your phone and uses what stands out to rank internships and find people you have things in common with.</p>`}
     </section>`;
@@ -697,11 +698,19 @@
 
   // ---------- Events ----------
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-open],[data-go],[data-swipe],[data-undo],[data-close],[data-start],[data-step],[data-remove],[data-like-from-sheet],[data-reset-passed],[data-industry],[data-copy],[data-open-pick],[data-settings],[data-edit-answers],[data-start-over],[data-edit-step]");
+    const t = e.target.closest("[data-open],[data-go],[data-swipe],[data-undo],[data-close],[data-start],[data-step],[data-remove],[data-like-from-sheet],[data-reset-passed],[data-industry],[data-copy],[data-open-pick],[data-settings],[data-edit-answers],[data-start-over],[data-edit-step],[data-view-doc]");
     if (!t) return;
     const d = t.dataset;
     if ("settings" in d) openSettings();
     else if (d.editStep) editAnswer(d.editStep);
+    else if (d.viewDoc) {
+      window.ConquerDocs.get(d.viewDoc).then(f => {
+        if (!f) { toast("That file isn't on this device anymore. Add it again from About me"); return; }
+        const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.target = "_blank"; a.rel = "noopener";
+        if (!/pdf|text|image/.test(f.type || "")) a.download = f.name;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      });
+    }
     else if ("editAnswers" in d) { closeSheet(); runOnboarding(); }
     else if ("startOver" in d) {
       if (t.dataset.confirm !== "1") { t.dataset.confirm = "1"; t.textContent = "Tap again to erase everything"; return; }
@@ -796,7 +805,14 @@
   // Files saved for this person in their private database folder (e.g. placeholders Claude added) fill About me once.
   let PREFILL = null;
   function applyPrefill() {
-    if (!PREFILL || !PROFILE || (PROFILE.docs || []).length || state.prefillUsed) return;
+    if (!PREFILL || !PROFILE) return;
+    // Keep names and links of files that came from the database up to date.
+    const fresh = Object.fromEntries((PREFILL.docs || []).map(d => [d.id, d]));
+    if ((PROFILE.docs || []).some(d => fresh[d.id])) {
+      PROFILE = Object.assign({}, PROFILE, { docs: PROFILE.docs.map(d => fresh[d.id] ? Object.assign({}, d, fresh[d.id]) : d) });
+      state.profile = PROFILE; save(); return;
+    }
+    if ((PROFILE.docs || []).length || state.prefillUsed) return;
     if (!Array.isArray(PREFILL.docs) || !PREFILL.docs.length) return;
     PROFILE = Object.assign({}, PROFILE, { docs: PREFILL.docs, highlights: window.ConquerDocs.merge([PROFILE.highlights || [], PREFILL.highlights || []]) });
     state.profile = PROFILE; state.prefillUsed = true; save();
