@@ -263,21 +263,24 @@ window.ConquerOnboarding = (() => {
     at = SEQ ? SEQ[0] : !(profile && profile.first) ? 0 : !P.year ? STEPS.findIndex(x => x.key === "year") : !(P.fields.length || P.keywords.length) ? STEPS.findIndex(x => x.key === "ind") : 1;
     const root = $("onboard");
     root.hidden = false;
+    const shell = [...document.body.children].filter(el => el !== root && !/^(SCRIPT|DATALIST)$/.test(el.tagName));
+    shell.forEach(el => { el.inert = true; el.setAttribute("aria-hidden", "true"); });
+    const release = () => shell.forEach(el => { el.inert = false; el.removeAttribute("aria-hidden"); });
     root.innerHTML = `<div class="ob">
-      <header class="board"><span class="flag" aria-hidden="true"></span><span class="brand">Conquer</span>
+      <header class="board"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="27" fill="#0E2240"/><path d="M84 38 A32 32 0 1 0 84 82" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round"/><circle cx="84" cy="82" r="13.3" fill="#FFC72C"/><circle cx="84" cy="38" r="5.9" fill="#FFFFFF"/></svg><span class="brand">Conquer</span>
         <span class="lights" id="obLights" aria-hidden="true"></span><span class="lap" id="obLap"></span></header>
       <main class="screen" id="obScreen" aria-live="polite"></main>
       <nav class="controls"><button class="ob-btn back" id="obBack" type="button">Back</button><button class="ob-btn go" id="obNext" type="button">Next</button></nav>
       <datalist id="obCities">${GEO.cities.map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>`;
     root.onclick = onClick;
-    const close = () => { root.hidden = true; root.innerHTML = ""; };
+    const close = () => { root.hidden = true; root.innerHTML = ""; release(); };
     $("obBack").onclick = () => {
       if (SEQ) { if (pos > 0) { at = SEQ[--pos]; show(); } else { close(); if (cancel) cancel(); } return; }
       if (at > 0) { at--; show(); }
     };
     $("obNext").onclick = () => {
       if (SEQ ? pos < SEQ.length - 1 : at < STEPS.length - 1) { if (SEQ) at = SEQ[++pos]; else at++; show(); return; }
-      root.hidden = true; root.innerHTML = "";
+      root.hidden = true; root.innerHTML = ""; release();
       done(Object.assign({}, P, { maxMiles: P.maxMiles === Infinity ? null : P.maxMiles, savedAt: new Date().toISOString() }));
     };
     show();

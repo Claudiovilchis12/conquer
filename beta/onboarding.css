@@ -7,7 +7,7 @@
 .ob .flag { box-shadow: 0 0 0 2px var(--livery); background: conic-gradient(var(--livery) 25%, #fff 0 50%, var(--livery) 0 75%, #fff 0) 0 0/11px 11px; }
 .ob .brand { font: 800 22px/1 var(--display); letter-spacing: .02em; }
 .ob .lap { margin-left: auto; font: 700 15px var(--display); color: var(--steel); font-variant-numeric: tabular-nums; }
-.ob .lights { display: flex; gap: 5px; }
+.ob .lights { display: flex; gap: 5px; flex: 1 1 auto; min-width: 0; overflow: hidden; }
 .ob .lights i { width: 9px; height: 9px; border-radius: 50%; background: var(--track); transition: background .3s; }
 .ob .lights i.on { background: var(--pole); } .ob .lights i.done { background: var(--green); }
 .ob .q { display: flex; flex-direction: column; gap: 6px; }
@@ -21,7 +21,7 @@
 .tile { --dur: 7s; --delay: 0s; --dx: 6px; --dy: -10px; --rot: 1.2deg;
   border: 2px solid var(--line); background: #fff; color: var(--livery); border-radius: 10px;
   padding: 14px 18px; min-height: 58px; min-width: 132px; text-align: left; position: relative;
-  box-shadow: 0 10px 22px rgba(14,34,64,.14); animation: drift var(--dur) ease-in-out var(--delay) infinite alternate;
+  box-shadow: 0 10px 22px rgba(14,34,64,.14); animation: drift var(--dur) ease-in-out var(--delay) 2 alternate;
   transition: border-color .2s, background .2s; display: flex; flex-direction: column; gap: 2px; }
 .tile b { font: 700 20px/1.05 var(--display); }
 .tile small { font-size: 13px; color: var(--steel); }
@@ -115,3 +115,4 @@
 .docs .standouts .so-row { margin: 8px 0; }
 .docs .standouts small { display: block; color: var(--steel); font-weight: 700; margin-bottom: 4px; }
 .chip.on { background: #DDF2E5; color: #0B6B39; }
+.ob .board .mark { width: 30px; height: 30px; flex: none; }

@@ -445,7 +445,7 @@
   function renderExplore() {
     const q = queue();
     const el = $("#tab-explore");
-    const bar = `<div class="explore-bar"><span>${q.length} left${underclass() && maxMiles() !== Infinity ? `, ${q.filter(j => !j._s.outside).length} within ${maxMiles()} mi` : `, ranked for ${esc((PROFILE && PROFILE.first) || "you")}`}</span>
+    const bar = `<h1 class="sr-only">Explore internships</h1><div class="explore-bar"><span>${q.length} left${underclass() && maxMiles() !== Infinity ? `, ${q.filter(j => !j._s.outside).length} within ${maxMiles()} mi` : `, ranked for ${esc((PROFILE && PROFILE.first) || "you")}`}</span>
       <button class="pill" data-settings>Edit answers</button></div>`;
     if (!q.length) {
       el.innerHTML = bar + `<div class="empty"><h3>You've seen every internship</h3>
@@ -608,7 +608,7 @@
     const liked = JOBS.filter(j => state.decisions[j.id] === "like");
     const el = $("#tab-more");
     if (!liked.length) {
-      el.innerHTML = `<h1 class="h1">Find out more</h1><div class="empty"><h3>No saved internships yet</h3>
+      el.innerHTML = `<h1 class="h1">Find out more</h1><div class="empty"><h2 class="h3">No saved internships yet</h2>
         <p>Swipe right in Explore. Each one you save lands in a folder for its field.</p>
         <button class="btn primary" data-go="explore">Go to Explore</button></div>`;
       return;
@@ -786,7 +786,7 @@
     if (!el) return;
     el.innerHTML = `<h1 class="h1">Settings</h1>
       <p class="page-sub">Change any answer. Your deck and weekly top 5 re-rank as soon as you save.</p>
-      <section class="box set-list"><h3>Your answers</h3>
+      <section class="box set-list"><h2 class="h3">Your answers</h2>
         ${settingRows().map(([k, label, val, hint]) => `<button class="set-row" data-edit-step="${k}">
           <span class="set-l">${esc(label)}</span><span class="set-v">${esc(val || "Not answered")}</span>
           ${hint ? `<span class="set-h">${esc(hint)}</span>` : ""}<span class="set-go" aria-hidden="true">Change</span></button>`).join("")}
