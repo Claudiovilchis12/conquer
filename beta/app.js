@@ -230,11 +230,20 @@
   }
   window.CONQUER_DEBUG = () => JOBS.slice(0, 12).map(j => [j.title, j._s.total, j._s.miles, j._s.outside, j._s.relevant, j._s.loose]);
   function rebuildJobs() {
-    const seen = new Set();
+    const seen = new Set(), keptId = {};
     JOBS = [...BASE, ...(state.extraJobs || [])].filter(j => !isClosed(j)).filter(j => {
       const k = (j.company + "|" + j.title).toLowerCase();
-      if (seen.has(j.id) || seen.has(k)) return false;
-      seen.add(j.id); seen.add(k); return true;
+      if (seen.has(j.id)) return false;
+      if (seen.has(k)) {
+        // The same posting under another id (e.g. saved from the daily feed, also in the built-in list):
+        // keep the person's swipe, tracker and apply pick on the copy that's shown.
+        const to = keptId[k];
+        if (state.decisions[j.id] && !state.decisions[to]) state.decisions[to] = state.decisions[j.id];
+        if (state.apps[j.id] && !state.apps[to]) state.apps[to] = state.apps[j.id];
+        if ((state.applyPick || []).includes(j.id) && !state.applyPick.includes(to)) state.applyPick.push(to);
+        return false;
+      }
+      seen.add(j.id); seen.add(k); keptId[k] = j.id; return true;
     }).map(j => Object.assign({}, j, { _s: score(j) }));
     JOBS.sort(deckOrder());
     JOBS.forEach((j, i) => j._rank = i + 1);
