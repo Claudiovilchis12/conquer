@@ -7,6 +7,9 @@ Swipe through internships ranked for you, save the ones you want, see where to a
 
 Apply links: each internship shows only links confirmed to open that exact posting (the source listing plus any employer careers page that was checked by hand).
 
+## Tester app (`beta/`)
+Open to every STEM and health major: https://claudiovilchis12.github.io/conquer/beta/. About 3,800 internships: hand-collected Indeed/ZipRecruiter jobs plus the public [SimplifyJobs](https://github.com/SimplifyJobs/Summer2027-Internships) and [vanshb03](https://github.com/vanshb03/Summer2027-Internships) Summer 2027 lists (the same sources [AutoInternshipClaude](https://github.com/pqthangv/AutoInternshipClaude) uses, MIT). A GitHub Action refreshes the lists every morning. Working on this repo with Claude Code? Start with `CLAUDE.md`.
+
 ## Tabs
 - **Explore**: swipe deck ranked by match. Each card shows its grid position (P1, P2…), match %, and why it ranks there.
 - **Find Out More**: saved internships grouped into industry folders. Each profile has apply links (listing, LinkedIn, Workday, company site, Indeed, Handshake) and people to message, ranked by what you have in common, with a ready-to-send note.

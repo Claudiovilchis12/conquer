@@ -11,7 +11,7 @@
     "Formula SAE / Baja": /formula sae|fsae|baja|formula student/, "Robotics club": /robot/, "Research lab": /research/, "Research (REU)": /research|reu\b/,
     "CAD (SolidWorks etc.)": /solidworks|cad\b/, "Coding (Python etc.)": /python|software|coding/, "Coding (Python, C)": /python|software|embedded/, "Coding (C, Python)": /python|software|embedded/,
     "Hands-on job": /technician|mechanic|shop/, "Machine shop": /machin|shop|weld/, "Hackathons": /hackathon/, "Side projects / GitHub": /github|open source/,
-    "Clinical shadowing": /clinic|hospital|shadow/, "Hospital volunteering": /hospital|volunteer/, "CNA / patient care tech": /cna|patient care/, "EMT": /\bemt\b|paramedic/, "EMT / scribe": /\bemt\b|scribe/,
+    "Clinical shadowing": /clinic|hospitals?\b|shadow/, "Hospital volunteering": /hospitals?\b|volunteer/, "CNA / patient care tech": /cna|patient care/, "EMT": /\bemt\b|paramedic/, "EMT / scribe": /\bemt\b|scribe/,
     "Engineers Without Borders": /engineers without borders|ewb/, "Concrete canoe / steel bridge": /asce|concrete canoe|steel bridge/, "Rocketry / design-build-fly": /rocket|aiaa|design.build.fly/,
     "Solar car / EV team": /solar car|electric vehicle team|formula electric/, "AIChE / Chem-E-Car": /aiche|chem-e-car/, "BMES / design team": /bmes|biomedical engineering society/,
     "SPE chapter": /society of petroleum|\bspe\b/, "ANS chapter": /american nuclear society|\bans\b/, "ACS chapter": /american chemical society/, "Student Nurses Association": /student nurses/,
@@ -33,7 +33,14 @@
   const SNAP_AGE = Math.max(0, Math.round((Date.now() - Date.parse((window.CONQUER_SNAPSHOT_DATE || "2026-12-01") + "T12:00:00")) / 864e5));
   const SNAPSHOT = (window.CONQUER_SNAPSHOT || []).map(r => ({ id: r[0], title: r[1], company: r[2], location: r[3], pay: r[4], source: r[5],
     posted: r[6], days: r[7] + SNAP_AGE, url: r[8], industry: r[9], summary: r[10], term: r[11] }));
-  const BUILTIN = [...(window.CONQUER_JOBS || []), ...SNAPSHOT];
+  // Big public lists (SimplifyJobs + vanshb03, the sources AutoInternshipClaude uses), built by scripts/import_lists.py.
+  // On GitHub Pages a daily GitHub Action rebuilds lists_snapshot.js; in the Claude artifact it is refreshed on republish.
+  const TODAY_DAY = Math.floor(Date.now() / 864e5);
+  const listDay = d => new Date(d * 864e5).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const LISTS = (window.CONQUER_LISTS || []).map(r => ({ id: r[0], title: r[1], company: r[2], location: r[3], term: r[4],
+    posted: listDay(r[5]), days: Math.max(0, TODAY_DAY - r[5]), url: r[6], category: r[7], alts: r[8] || [],
+    source: "Company site", via: r[0].startsWith("sj-") ? "SimplifyJobs list" : "vanshb03 list", pay: "", industry: "", summary: "" }));
+  const BUILTIN = [...(window.CONQUER_JOBS || []), ...SNAPSHOT, ...LISTS];
   let BASE = BUILTIN.slice();
   let PEOPLE = window.CONQUER_PEOPLE || {};
   let LOGOS = window.CONQUER_LOGOS || {};
@@ -138,7 +145,13 @@
     else if (P.year === "grad") { if (/\bph\.?d\b|graduate|master'?s|\bmba\b/.test(yt)) { yr = 8; reasons.push("For grad students"); } else if (UNDER.test(yt)) yr = -8; }
     // 3) Distance from home (20)
     const isRemote = /remote/i.test(j.location + " " + (j.workplace || ""));
-    const mi = isRemote ? null : milesFromHome(j.location), max = maxMiles();
+    // Jobs offered in several cities count from the nearest one.
+    let mi = null, near = j.location;
+    if (!isRemote) for (const loc of [j.location, ...(j.alts || [])]) {
+      const m = /remote/i.test(loc) ? null : milesFromHome(loc);
+      if (m != null && (mi == null || m < mi)) { mi = m; near = loc; }
+    }
+    const max = maxMiles();
     let where = 8;
     if (/remote/i.test(j.location + " " + (j.workplace || ""))) { where = P.workplace.includes("Remote") ? 18 : 8; }
     else if (mi != null) {
@@ -163,7 +176,7 @@
     if (d <= 3) reasons.push("Just posted");
     const outside = mi != null && mi > max;
     const total = Math.max(1, Math.min(99, goal + major + where + pay + fitT + fresh + yr + skillPts - offTrack - (outside ? 30 : 0)));
-    return { total, reasons: reasons.slice(0, 3), industry: ind, miles: mi, outside, relevant, loose: !conflict && goal >= 12, remote: /remote/i.test(j.location || "") };
+    return { total, reasons: reasons.slice(0, 3), industry: ind, miles: mi, near, outside, relevant, loose: !conflict && goal >= 12, remote: /remote/i.test(j.location || "") };
   }
   function fitText(j) {
     const s = j._s, bits = [];
@@ -320,7 +333,7 @@
           return `<span class="${has ? "have" : ""}">${has ? "✓ " : ""}${esc(k)}</span>`; }).join("")}</div>`;
   }
   function applyLinks(j) {
-    const src = { primary: true, c: j.source === "Indeed" ? "#2557A7" : "#14A35A", t: j.source[0], label: `Apply on ${j.source}`, sub: "The listing this came from", href: j.url };
+    const src = { primary: true, c: j.source === "Indeed" ? "#2557A7" : "#14A35A", t: j.source[0], label: j.via ? "Apply on the company site" : `Apply on ${j.source}`, sub: j.via ? `Found through the ${j.via}` : "The listing this came from", href: j.url };
     const extra = (j.links || []).map(l => ({ c: "#0E2240", t: "✓", label: l.label, sub: "Same posting on the employer's site", href: l.url }));
     return [src, ...extra];
   }
@@ -463,13 +476,13 @@
           <div class="grid-pos" title="Rank by match"><span>P${j._rank}</span><small>${s.total}% match</small></div></div>
         <div class="co-name">${esc(j.company)}</div>
         <h2 class="title">${esc(j.title)}</h2>
-        <div class="facts"><span class="pay">${esc(j.pay || "Pay not listed")}</span><span>${esc(j.location)}${s.miles != null ? (s.miles < 5 ? " · near you" : ` · ${s.miles} mi`) : ""}</span></div>
+        <div class="facts"><span class="pay">${esc(j.pay || "Pay not listed")}</span><span>${esc(s.near || j.location)}${(j.alts || []).length ? ` +${j.alts.length} more` : ""}${s.miles != null ? (s.miles < 5 ? " · near you" : ` · ${s.miles} mi`) : ""}</span></div>
         ${s.outside ? `<div class="outside">Outside your ${maxMiles()} mi range</div>` : ""}
         ${deadlineChip(j) ? `<div class="pick-dates">${deadlineChip(j)}</div>` : ""}
         ${roleHTML(j)}
         <div class="reasons">${s.reasons.slice(0, 2).map(r => `<span>${esc(r)}</span>`).join("")}</div>
         ${peopleFor(j).length ? `<div class="ppl">${peopleFor(j).length} people to message here. Tap the card</div>` : ""}
-        <div class="meta"><span>${esc(s.industry)}</span><span>${esc(j.source)}, ${esc(j.posted)}</span></div>
+        <div class="meta"><span>${esc(s.industry)}</span><span>${esc(j.via || j.source)}, ${esc(j.posted)}</span></div>
       </article>`;
     }).join("");
     el.innerHTML = bar + `<div class="deck">${cards}</div>
@@ -648,7 +661,7 @@
     const applyBox = `<section class="box"><h3>Where to apply</h3><div class="links">
       ${applyLinks(j).map(l => `<a class="link ${l.primary ? "primary" : ""}" href="${esc(l.href)}" target="_blank" rel="noopener">
         <span class="ico" style="background:${l.c}">${esc(l.t)}</span><span>${esc(l.label)}<small>${esc(l.sub)}</small></span></a>`).join("")}
-    </div><p class="note">${(j.links || []).length ? "Every link here opens this exact posting. Applying on the employer's site is usually best." : `Only ${esc(j.source)} has this posting right now. Apply there.`}</p></section>`;
+    </div><p class="note">${(j.links || []).length ? "Every link here opens this exact posting. Applying on the employer's site is usually best." : (j.via ? "This link goes straight to the company's own posting." : `Only ${esc(j.source)} has this posting right now. Apply there.`)}</p></section>`;
 
     const peopleBox = `<section class="box people-box" id="people"><h3>Who to message at ${esc(j.company)}</h3>
       <p class="note top">Ranked by what you have in common, best first.</p>
@@ -795,7 +808,7 @@
         <p class="note">${esc($("#syncNote") ? $("#syncNote").textContent : "")}. Conquer beta keeps your answers and saved internships on this device. Nobody else can see them.</p>
         <button class="btn" data-edit-answers>Go through all the questions again</button>
         <button class="btn quiet" data-start-over>Start over (erase everything)</button></section>
-      <p class="note">Conquer beta. Internship list updated ${esc(FEED_UPDATED || window.CONQUER_SNAPSHOT_DATE || "")}.</p>`;
+      <p class="note">Conquer beta. Internship list updated ${esc(FEED_UPDATED || window.CONQUER_SNAPSHOT_DATE || "")}. Also includes the open-source <a href="https://github.com/SimplifyJobs/Summer2027-Internships" target="_blank" rel="noopener">SimplifyJobs</a> and <a href="https://github.com/vanshb03/Summer2027-Internships" target="_blank" rel="noopener">vanshb03</a> Summer 2027 lists (updated ${esc(window.CONQUER_LISTS_DATE || "")}).</p>`;
   }
   const openSettings = () => show("settings");
   // Questions that depend on each other open together.

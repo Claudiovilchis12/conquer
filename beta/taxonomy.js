@@ -21,7 +21,7 @@ window.CONQUER_TAX = (() => {
   const DATA = F("Data science & analytics", "Analysis, dashboards, stats", /data|analytics|analyst|statistic|\bbi\b|business intelligence|insight/);
   const RESEARCH = F("Research labs", "University and national labs", /research|laborator|\blab\b|institute|national lab|undergraduate program|reu|super\b|ucar/);
   const FIN = F("Finance & insurance", "Quant, risk, actuarial", /financ|bank|insurance|actuar|risk|\bquant\b|quantitative|trading|credit union|capital|investment/);
-  const CLINIC = F("Hospitals & clinical care", "Patient care, nursing units", /hospital|patient|nurse|nursing|health system|medical center|children's|clinic\b|clinics/);
+  const CLINIC = F("Hospitals & clinical care", "Patient care, nursing units", /hospitals?\b|patient|nurse|nursing|health system|medical center|children's|clinic\b|clinics/);
 
   const majors = [
     // ---- Engineering ----
@@ -39,7 +39,7 @@ window.CONQUER_TAX = (() => {
       extras: [["Robotics club", "Competitions, builds"], ["Hackathons", "Build weekends"], ["PCB design", "Altium, KiCad"], ["Coding (C, Python)", "Projects"], ["Research lab", "Undergrad research"]] },
     { name: "Biomedical Engineering", short: "Biomedical", blurb: "Devices, tissue, imaging", group: "Engineering",
       re: /biomedical|bioengineer|medical device|r&d|biomechanic|tissue|imaging|clinical|\bimplants?\b|biomaterial/,
-      fields: [MEDDEV, PHARMA, F("Biomaterials & tissue", "Scaffolds, regenerative", /biomaterial|tissue|regenerat|scaffold|polymer|cell engineering/), F("Medical imaging", "MRI, ultrasound, CT", /imaging|\bmri\b|ultrasound|x-ray|\bct\b|radiolog|optic/), F("Biomechanics & prosthetics", "Movement, implants, rehab", /biomechanic|prosthe|orthotic|orthopedic|rehab|gait|wearable/), F("Clinical & hospital engineering", "Equipment in hospitals", /clinical|hospital|healthcare technology|biomed tech|patient/), F("Regulatory & quality", "FDA, validation", /regulatory|quality|validation|compliance|fda|design control/), RESEARCH],
+      fields: [MEDDEV, PHARMA, F("Biomaterials & tissue", "Scaffolds, regenerative", /biomaterial|tissue|regenerat|scaffold|polymer|cell engineering/), F("Medical imaging", "MRI, ultrasound, CT", /imaging|\bmri\b|ultrasound|x-ray|\bct\b|radiolog|optic/), F("Biomechanics & prosthetics", "Movement, implants, rehab", /biomechanic|prosthe|orthotic|orthopedic|rehab|gait|wearable/), F("Clinical & hospital engineering", "Equipment in hospitals", /clinical|hospitals?\b|healthcare technology|biomed tech|patient/), F("Regulatory & quality", "FDA, validation", /regulatory|quality|validation|compliance|fda|design control/), RESEARCH],
       extras: [["Research lab", "Undergrad research"], ["Clinical shadowing", "Hospital or clinic"], ["CAD (SolidWorks etc.)", "3D modeling"], ["MATLAB / Python", "Analysis code"], ["BMES / design team", "Student chapter"]] },
     { name: "Chemical Engineering", short: "Chemical", blurb: "Processes, plants, materials", group: "Engineering",
       re: /chemical|process|refin|\bplant\b|reactor|cmc|drug substance|petro|polymer|cell engineering/,
@@ -59,7 +59,7 @@ window.CONQUER_TAX = (() => {
       extras: [["Rocketry / design-build-fly", "Student team"], ["CAD (CATIA, NX)", "3D modeling"], ["MATLAB / Python", "Analysis code"], ["Pilot / drone license", "Flying"], ["Research lab", "Undergrad research"]] },
     { name: "Industrial & Systems Engineering", short: "Industrial", blurb: "Plants, supply chain, ops", group: "Engineering",
       re: /industrial|systems engineer|supply chain|operations|logistic|process|\blean\b|manufactur|program management|performance excellence/,
-      fields: [MFG, F("Supply chain & logistics", "Warehouses, shipping", /supply chain|logistic|warehouse|distribution|last mile|\bups\b|ryder|fedex|amazon|kroger/), F("Healthcare operations", "Hospital systems", /healthcare|hospital|health system|patient/), F("Consulting & program management", "Projects, process change", /consult|program management|project management|transformation|excellence/), AUTO, AERO, DATA],
+      fields: [MFG, F("Supply chain & logistics", "Warehouses, shipping", /supply chain|logistic|warehouse|distribution|last mile|\bups\b|ryder|fedex|amazon|kroger/), F("Healthcare operations", "Hospital systems", /healthcare|hospitals?\b|health system|patient/), F("Consulting & program management", "Projects, process change", /consult|program management|project management|transformation|excellence/), AUTO, AERO, DATA],
       extras: [["Six Sigma / lean", "Certification"], ["Excel / SQL", "Data tools"], ["Case competitions", "Business cases"], ["Research lab", "Undergrad research"], ["Hands-on job", "Plants, warehouses"]] },
     { name: "Materials Science & Engineering", short: "Materials", blurb: "Metals, polymers, chips", group: "Engineering",
       re: /material|metallurg|polymer|ceramic|composite|coating|magnet|steel|alloy|product engineer/,
@@ -105,7 +105,7 @@ window.CONQUER_TAX = (() => {
       extras: [["Field camp", "Geology field work"], ["GIS / ArcGIS", "Mapping"], ["Research lab", "Undergrad research"], ["Python / R", "Data tools"]] },
     // ---- Health ----
     { name: "Nursing", short: "Nursing", blurb: "Patient care, clinicals", group: "Health",
-      re: /nurs|extern|patient care|hospital|\brn\b|\bcna\b/,
+      re: /nurs|extern|patient care|hospitals?\b|\brn\b|\bcna\b/,
       fields: [CLINIC, F("Children's hospitals", "Pediatrics", /children|pediatric|kids/), F("Critical care & ER", "ICU, emergency", /\bicu\b|critical care|emergency|\ber\b|trauma/), F("Women's health & labor", "L&D, NICU", /labor and delivery|l&d|women|\bnicu\b|maternal|obstetric/), F("Community & public health", "Clinics, outreach", /community|public health|outreach|school/)],
       extras: [["CNA / patient care tech", "Certification"], ["EMT", "Certification"], ["Hospital volunteering", "Volunteer hours"], ["Spanish", "Language"], ["Student Nurses Association", "Student group"]] },
     { name: "Public Health", short: "Public Health", blurb: "Communities, data, policy", group: "Health",
@@ -113,7 +113,7 @@ window.CONQUER_TAX = (() => {
       fields: [F("Public health programs", "Agencies, nonprofits", /public health|health department|community health|nonprofit|association|alliance/), F("Epidemiology & data", "Disease data", /epidemiolog|data|evaluation|analyst|surveillance/), F("Health policy", "Government, advocacy", /policy|government|advocacy|legislat/), CLINIC, F("Environmental & occupational health", "Safety, hygiene", /environmental|occupational|safety|hygiene|ehs/), PHARMA],
       extras: [["Volunteering", "Community work"], ["Excel / R / SAS", "Data tools"], ["Research lab", "Undergrad research"], ["Spanish", "Language"]] },
     { name: "Pre-Med / Health Sciences", short: "Pre-Med / Health", blurb: "Clinical, research, pharmacy", group: "Health",
-      re: /clinical|medical|health|patient|hospital|research|pharmac|scribe|biolog|translational/,
+      re: /clinical|medical|health|patient|hospitals?\b|research|pharmac|scribe|biolog|translational/,
       fields: [CLINIC, F("Clinical research", "Trials, studies", /clinical research|clinical trial|study|translational|clinical pharmacology/), F("Pharmacy", "Retail, hospital, nuclear", /pharmac/), PHARMA, RESEARCH, MEDDEV, F("Physical therapy & sports medicine", "Rehab, athletes", /physical therap|rehab|sports medicine|athletic|kinesiolog|athlete/)],
       extras: [["Clinical shadowing", "Hospital or clinic"], ["EMT / scribe", "Patient care"], ["Research lab", "Undergrad research"], ["Hospital volunteering", "Volunteer hours"], ["Spanish", "Language"]] },
     { name: "Other STEM", short: "Other", blurb: "Type your own keywords", group: "Other",

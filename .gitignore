@@ -1,2 +1,6 @@
 dist/
 __pycache__/
+data/claudio/
+job-search/
+shots/
+.cache/

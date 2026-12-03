@@ -1,0 +1,36 @@
+# Rebuilds beta/lists_snapshot.js every morning from the public SimplifyJobs and vanshb03
+# Summer 2027 internship lists, so the GitHub Pages tester app stays current on its own.
+# Turn it off any time: GitHub → Actions → "Refresh internship lists" → ⋯ → Disable workflow.
+name: Refresh internship lists
+
+on:
+  schedule:
+    - cron: "17 10 * * *"   # 4:17 AM Central (10:17 UTC)
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-lists
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build lists_snapshot.js
+        run: python3 scripts/import_lists.py beta/lists_snapshot.js
+      - name: Commit if changed
+        run: |
+          if git diff --quiet beta/lists_snapshot.js; then echo "No change"; exit 0; fi
+          git config user.name "conquer-bot"
+          git config user.email "conquer-bot@users.noreply.github.com"
+          git add beta/lists_snapshot.js
+          git commit -m "Daily internship list refresh"
+          git push
