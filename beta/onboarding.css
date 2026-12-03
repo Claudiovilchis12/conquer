@@ -116,3 +116,7 @@
 .docs .standouts small { display: block; color: var(--steel); font-weight: 700; margin-bottom: 4px; }
 .chip.on { background: #DDF2E5; color: #0B6B39; }
 .ob .board .mark { width: 30px; height: 30px; flex: none; }
+
+.ob-import { margin-top: 14px; text-align: left; background: rgba(255,255,255,.06); border-radius: 12px; padding: 4px 12px 10px; }
+.ob-import textarea { width: 100%; margin: 6px 0 8px; padding: 10px; border-radius: 10px; border: 1.5px solid #9AA8BA; font: 13px ui-monospace, Consolas, monospace; }
+.ob-import-msg { min-height: 1em; margin: 6px 0 0; font-weight: 600; }

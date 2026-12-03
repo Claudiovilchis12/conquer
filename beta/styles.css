@@ -293,3 +293,7 @@ html, body { overflow-x: hidden; }
 .chip.qs-skipped { background: var(--line); color: var(--steel); }
 .btn.small { min-height: 40px; padding: 6px 14px; flex: none; }
 @media (max-width: 420px) { .ap-grid { grid-template-columns: 1fr; } }
+
+.xfer { margin-top: 10px; }
+.xfer summary, .ob-import summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+textarea.xfer-out, .xfer textarea { width: 100%; font: 13px ui-monospace, Consolas, monospace; }

@@ -17,7 +17,7 @@ window.ConquerOnboarding = (() => {
   const fmtMiles = m => m === Infinity ? "Any" : m;
 
   let docBusy = false, docMsg = "";
-  let P, FEED, done, cancel, at = 0, SEQ = null, pos = 0; // SEQ = step indexes when editing a few answers from Settings
+  let P, FEED, done, cancel, at = 0, SEQ = null, pos = 0, finishNow = () => {}; // SEQ = step indexes when editing a few answers from Settings
 
   function floatStyle(i) {
     const r = n => ((Math.sin(i * 12.9898 + n * 78.233) * 43758.5453) % 1 + 1) % 1;
@@ -61,7 +61,19 @@ window.ConquerOnboarding = (() => {
           <li><span class="ic" style="background:var(--green-bg);color:var(--green)">✓</span><span><b>Swipe right on ones you like</b><span>Left to pass. Each card shows how well it matches you.</span></span></li>
           <li><span class="ic" style="background:#DCE7FF;color:#1D4ED8">★</span><span><b>Get your top picks every week</b><span>Plus where to apply and who to message.</span></span></li>
         </ul>
-        <p class="beta-note">Beta test. Your answers stay on this device.</p></div>` },
+        <p class="beta-note">Beta test. Your answers stay on this device.</p>
+        ${window.ConquerTransfer ? `<details class="ob-import"><summary>Already set up in another Conquer? Bring it over</summary>
+          <p>In that Conquer, open <b>Settings → Move to another device</b> and press <b>Copy my setup</b>. Then paste it here.</p>
+          <label for="obImportCode" class="sr-only">Your setup code</label><textarea id="obImportCode" rows="3" placeholder="Paste your setup code"></textarea>
+          <button type="button" class="ob-btn go" id="obImportGo">Bring it over</button><p class="ob-import-msg" id="obImportMsg" role="status"></p></details>` : ""}</div>`,
+      wire: () => {
+        const go = $("obImportGo"); if (!go) return;
+        go.addEventListener("click", () => {
+          const r = window.ConquerTransfer.read($("obImportCode").value);
+          if (!r.ok) { $("obImportMsg").textContent = r.error; return; }
+          finishNow(r.profile);
+        });
+      } },
     { key: "you", title: "First, who are you?", sub: "Used to write your outreach messages and to find alumni.",
       ok: () => P.first.trim().length > 0,
       html: () => `<div class="stage">
@@ -274,6 +286,7 @@ window.ConquerOnboarding = (() => {
       <datalist id="obCities">${GEO.cities.map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>`;
     root.onclick = onClick;
     const close = () => { root.hidden = true; root.innerHTML = ""; release(); };
+    finishNow = prof => { close(); done(prof); };
     $("obBack").onclick = () => {
       if (SEQ) { if (pos > 0) { at = SEQ[--pos]; show(); } else { close(); if (cancel) cancel(); } return; }
       if (at > 0) { at--; show(); }

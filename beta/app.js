@@ -836,10 +836,23 @@
 
   // ---------- Events ----------
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-apply],[data-apply-info],[data-appick],[data-apyn],[data-apreopen],[data-open],[data-go],[data-swipe],[data-undo],[data-close],[data-start],[data-step],[data-remove],[data-like-from-sheet],[data-reset-passed],[data-industry],[data-copy],[data-open-pick],[data-settings],[data-edit-answers],[data-start-over],[data-edit-step],[data-view-doc]");
+    const t = e.target.closest("[data-transfer],[data-apply],[data-apply-info],[data-appick],[data-apyn],[data-apreopen],[data-open],[data-go],[data-swipe],[data-undo],[data-close],[data-start],[data-step],[data-remove],[data-like-from-sheet],[data-reset-passed],[data-industry],[data-copy],[data-open-pick],[data-settings],[data-edit-answers],[data-start-over],[data-edit-step],[data-view-doc]");
     if (!t) return;
     const d = t.dataset;
     if ("applyInfo" in d) { openApply("info", true); return; }
+    if (d.transfer === "copy") {
+      const code = window.ConquerTransfer.code();
+      Promise.resolve().then(() => navigator.clipboard.writeText(code)).then(() => toast("Setup copied. Paste it in the other Conquer"))
+        .catch(() => { let ta = document.getElementById("xferOut"); if (!ta) { ta = document.createElement("textarea"); ta.id = "xferOut"; ta.rows = 3; ta.readOnly = true; ta.className = "xfer-out"; t.after(ta); } ta.value = code; ta.focus(); ta.select(); toast("Select all and copy this code"); });
+      return;
+    }
+    if (d.transfer === "paste") {
+      const r = window.ConquerTransfer.read(($("#xferIn") || {}).value);
+      if (!r.ok) { toast(r.error); return; }
+      PROFILE = Object.assign({}, r.profile, { docs: [...(PROFILE && PROFILE.docs || []).filter(x => x.local), ...(r.profile.docs || [])] });
+      state.profile = PROFILE; state.picks = null; const n = window.ConquerTransfer.merge(); save(); rebuildJobs(); show("home");
+      toast(`Brought it in: ${n} saved or passed internships added`); return;
+    }
     if (d.apply) { if (t.disabled) return; applyAction(d.apply); return; }
     if (d.appick) { const s = new Set(state.applyPick || []); s.has(d.appick) ? s.delete(d.appick) : s.add(d.appick); state.applyPick = [...s]; save(); const y = $(".sheet-panel").scrollTop; renderApply(); $(".sheet-panel").scrollTop = y; return; }
     if (d.apyn) { const [k, v] = d.apyn.split(":"); PROFILE.apply = { ...(PROFILE.apply || {}), [k]: v }; state.profile = PROFILE; save(); const y = $(".sheet-panel").scrollTop; renderApply(); $(".sheet-panel").scrollTop = y; return; }
@@ -940,6 +953,12 @@
       ${AP ? `<section class="box set-list"><h2 class="h3">Applying</h2>
         <button class="set-row" data-apply-info><span class="set-l">Application info</span><span class="set-v">${esc((() => { const m = AP.missing(PROFILE || {}); return m.length ? `${m.length} thing${m.length > 1 ? "s" : ""} to add` : "Ready for applications"; })())}</span>
         <span class="set-h">Email, phone, graduation and the yes-or-no questions applications ask. Read from your resume.</span><span class="set-go" aria-hidden="true">Change</span></button></section>` : ""}
+      <section class="box"><h3>Move to another device</h3>
+        <p class="note">Use Conquer somewhere else, like the web version on your laptop, with the same answers, saved internships and tracker. Copy your setup here, then paste it on the first screen there (or below, on that device).</p>
+        <button class="btn" data-transfer="copy">Copy my setup</button>
+        <details class="xfer"><summary>Paste a setup from another device</summary>
+          <label class="field"><span>Setup code</span><textarea id="xferIn" rows="3" placeholder="CONQUER1:…"></textarea></label>
+          <button class="btn primary" data-transfer="paste">Bring it in</button></details></section>
       <section class="box"><h3>Your data</h3>
         <p class="note">${esc($("#syncNote") ? $("#syncNote").textContent : "")}. Conquer beta keeps your answers and saved internships on this device. Nobody else can see them.</p>
         <button class="btn" data-edit-answers>Go through all the questions again</button>
@@ -973,9 +992,44 @@
     PROFILE = Object.assign({}, PROFILE, { docs: PREFILL.docs, highlights: window.ConquerDocs.merge([PROFILE.highlights || [], PREFILL.highlights || []]) });
     state.profile = PROFILE; state.prefillUsed = true; save();
   }
+  // ---------- Move to another device (e.g. the Claude version → Conquer on the web) ----------
+  // A setup code: the answers, saved and passed internships and tracker, as text to copy and paste.
+  // Files (resume) stay on the device they were added on, so they're left out.
+  window.ConquerTransfer = {
+    pending: null,
+    code() {
+      const prof = JSON.parse(JSON.stringify(PROFILE || {}));
+      prof.docs = (prof.docs || []).filter(d => !d.local);
+      const data = { v: 1, profile: prof, decisions: state.decisions, apps: state.apps, extraJobs: (state.extraJobs || []).slice(-80), applyPick: state.applyPick || [] };
+      return "CONQUER1:" + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+    },
+    read(text) {
+      const m = String(text || "").trim().match(/CONQUER1:([A-Za-z0-9+/=]+)/);
+      if (!m) return { ok: false, error: "That isn't a Conquer setup code. Copy it again from Settings → Move to another device." };
+      try {
+        const d = JSON.parse(decodeURIComponent(escape(atob(m[1]))));
+        if (!d.profile || !d.profile.year) throw new Error("empty");
+        this.pending = d;
+        return { ok: true, profile: d.profile };
+      } catch { return { ok: false, error: "The code looks cut off. Copy the whole thing and paste it again." }; }
+    },
+    merge() {
+      const d = this.pending; this.pending = null; if (!d) return 0;
+      let n = 0;
+      for (const [id, v] of Object.entries(d.decisions || {})) if (!(id in state.decisions)) { state.decisions[id] = v; n++; }
+      for (const [id, a] of Object.entries(d.apps || {})) if (!state.apps[id] || !state.apps[id].status) state.apps[id] = a;
+      const have = new Set((state.extraJobs || []).map(j => j.id));
+      state.extraJobs = [...(state.extraJobs || []), ...(d.extraJobs || []).filter(j => !have.has(j.id))].slice(-150);
+      state.applyPick = [...new Set([...(state.applyPick || []), ...(d.applyPick || [])])];
+      return n;
+    },
+  };
   function runOnboarding() {
     window.ConquerOnboarding.start(PROFILE, JOBS, profile => {
-      PROFILE = profile; state.profile = profile; state.picks = null; applyPrefill(); save();
+      PROFILE = profile; state.profile = profile; state.picks = null;
+      const moved = window.ConquerTransfer.pending ? (window.ConquerTransfer.merge(), true) : false;
+      applyPrefill(); save();
+      if (moved) { rebuildJobs(); show("home"); toast(`Brought over your setup and ${Object.values(state.decisions).filter(v => v === "like").length} saved internships`); return; }
       rebuildJobs(); show("explore");
       toast(`Ranked ${JOBS.length} internships for you`);
     });
