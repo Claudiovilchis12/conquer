@@ -126,6 +126,39 @@ window.ConquerDocs = (() => {
     // "Past internship" also fires on the word "internship" in an objective line; only keep it if a role looks real.
     return out.filter(h => h.label !== "Past internship" || /intern(ship)?\s*(,|\||–|-|at|\n)|\bintern\b\s+[A-Z]/.test(text));
   }
+  // ---- Contact details for filling applications (resume only) ----
+  // Read from the resume text so nobody types them twice. Each value is a best guess the person confirms
+  // in Conquer before anything is filled.
+  const MON = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+  const STATES = "AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC".split(" ");
+  function contact(text, first) {
+    const raw = String(text || ""), t = raw.replace(/[ \t]+/g, " ");
+    const out = {};
+    const email = t.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+    if (email) out.email = email[0];
+    const phone = t.match(/(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/);
+    if (phone) { const d = phone[0].replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); if (d.length === 10) out.phone = `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`; }
+    const li = t.match(/linkedin\.com\/in\/[A-Za-z0-9_%-]+/i);
+    if (li) out.linkedin = "https://www." + li[0].replace(/^www\./i, "");
+    const gh = t.match(/github\.com\/[A-Za-z0-9_-]+/i);
+    if (gh) out.github = "https://" + gh[0];
+    const web = (t.match(/\b(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+\.(?:com|net|org|io|dev|me|site|xyz|design|app)(?:\/[^\s,;|)]*)?/gi) || [])
+      .find(u => !/linkedin|github|gmail|outlook|yahoo|hotmail|icloud|\.edu|@/i.test(u) && !(out.email || "").toLowerCase().includes(u.toLowerCase()));
+    if (web) out.website = /^https?:/i.test(web) ? web : "https://" + web;
+    const gpa = t.match(/\bgpa\b[^0-9]{0,15}([0-4]\.\d{1,2})/i);
+    if (gpa) out.gpa = gpa[1];
+    const grad = raw.match(new RegExp(`(?:bachelor|master|b\\.\\s?s\\.?|b\\.\\s?a\\.?|degree)[^\\n]{0,90}?\\b${MON}\\.?\\s+(20\\d\\d)`, "i")) || t.match(new RegExp(`(?:expected|anticipated|graduat\\w*|class of)[^\\n]{0,30}?\\b${MON}\\.?\\s+(20\\d\\d)`, "i")) || t.match(new RegExp(`\\b${MON}\\.?\\s+(20[2-3]\\d)\\b(?=[^\\n]{0,40}(?:b\\.?s\\.?|bachelor|degree|expected))`, "i"));
+    if (grad) { const m = grad[1][0].toUpperCase() + grad[1].slice(1, 3).toLowerCase(); out.graduation = `${m} ${grad[2]}`; }
+    if (first) {
+      const f = first.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const nm = raw.slice(0, 400).match(new RegExp(`\\b${f}\\s+(?:[A-Z]\\.?\\s+)?([A-Z][A-Za-z'’-]+(?:[ -][A-Z][A-Za-z'’-]+)?)`, "i"));
+      if (nm && !/^(resume|curriculum|email|phone|university|college)$/i.test(nm[1])) out.lastName = nm[1].replace(/\b([a-z])/g, c => c.toUpperCase());
+    }
+    const top = t.slice(0, 500);
+    const city = [...top.matchAll(/\b([A-Z][a-zA-Z.]+(?: [A-Z][a-zA-Z.]+){0,2}),\s*([A-Z]{2})\b(?:\s+\d{5})?/g)].find(m => STATES.includes(m[2]));
+    if (city) { out.city = city[1]; out.state = city[2]; }
+    return out;
+  }
   const merge = lists => { const seen = new Set(), out = []; lists.flat().forEach(h => { if (!seen.has(h.label)) { seen.add(h.label); out.push(h); } }); return out; };
   // Skill chips on cards: mark the ones this person showed in their files.
   const TOOL_WORDS = { "SolidWorks": "solidworks", "AutoCAD": "autocad", "MATLAB": "matlab", "Python": "python", "SQL": "sql", "Excel": "excel", "Git": "git", "Figma": "figma",
@@ -151,5 +184,5 @@ window.ConquerDocs = (() => {
     catch { return null; }
   }
   async function drop(id) { try { const db = await idb(); db.transaction("files", "readwrite").objectStore("files").delete(id); } catch {} }
-  return { SLOTS, read, scan, merge, hasSkill, KIND_NAMES, keep, get, drop, renderPdf };
+  return { SLOTS, read, scan, contact, merge, hasSkill, KIND_NAMES, keep, get, drop, renderPdf };
 })();

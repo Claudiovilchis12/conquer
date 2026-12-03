@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Conquer Apply</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="popup">
+  <header class="pop-head">
+    <img src="icons/icon32.png" width="20" height="20" alt="">
+    <span class="brand-name">Conquer Apply</span>
+    <button type="button" class="link-btn" id="editProfile">Edit profile</button>
+  </header>
+
+  <div class="pop-body">
+    <section id="emptyState" hidden>
+      <h1>Connect to Conquer</h1>
+      <p class="note">Open Conquer on this computer and go to Saved → Apply for me. Your answers and resume come over by themselves.</p>
+      <a class="btn primary big" href="https://claudiovilchis12.github.io/conquer/beta/" target="_blank" rel="noopener" style="margin-top:14px">Open Conquer</a>
+      <button type="button" class="link-btn" id="setup" style="margin-top:10px">Or fill in your info here</button>
+    </section>
+
+    <section id="ready" hidden>
+      <p class="who" id="who"></p>
+      <button type="button" class="btn primary big" id="fill">Fill this page</button>
+
+      <div class="legend" id="legend" aria-live="polite">
+        <p class="legend-row"><span class="swatch solid" aria-hidden="true"></span><span id="filledText">Filled from your profile</span></p>
+        <p class="legend-row"><span class="swatch dashed" aria-hidden="true"></span><span id="leftText">Still empty, for you or Claude</span></p>
+      </div>
+      <p class="note" id="note" hidden></p>
+      <p class="error" id="error" role="alert" hidden></p>
+    </section>
+  </div>
+
+  <p class="pop-more"><a class="out-link" href="https://claudiovilchis12.github.io/conquer/beta/" target="_blank" rel="noopener">Open Conquer ↗</a> · Built on AutoInternship (MIT)</p>
+
+  <footer class="pop-foot" id="shortcut"></footer>
+
+  <script src="shared.js"></script>
+  <script src="runner.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

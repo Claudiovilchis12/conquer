@@ -174,7 +174,7 @@ window.ConquerOnboarding = (() => {
               if (inp.dataset.slot === "resume") { P.docs.filter(d => d.slot === "resume" && d.local).forEach(d => window.ConquerDocs.drop(d.id)); P.docs = P.docs.filter(d => d.slot !== "resume"); }
               const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
               const kept = await window.ConquerDocs.keep(id, f);
-              P.docs.push({ id, slot: inp.dataset.slot, name: f.name, size: f.size, addedAt: new Date().toISOString(), found, local: kept });
+              P.docs.push({ id, slot: inp.dataset.slot, name: f.name, size: f.size, type: f.type, addedAt: new Date().toISOString(), found, local: kept, ...(inp.dataset.slot === "resume" ? { info: window.ConquerDocs.contact(text, P.first) } : {}) });
               docMsg = found.length ? `Found ${found.length} things in ${f.name}.` : `Read ${f.name}, but didn't spot anything new. That's okay.`;
             } catch (err) {
               docMsg = /read PDF|15 MB/.test(err.message) ? err.message : `Couldn't read ${f.name}. Try saving it as a PDF.`;

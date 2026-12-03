@@ -38,6 +38,24 @@ Almost all active work is in `beta/`.
 | `geo.js` | City → coordinates and the miles between them. |
 | `feed_snapshot.js` | About 240 hand-collected Indeed/ZipRecruiter jobs (built by `scripts/make_snapshot.py`). |
 | `lists_snapshot.js` | About 3,500 jobs from the SimplifyJobs and vanshb03 Summer 2027 lists (built by `scripts/import_lists.py`). **Generated — don't edit by hand.** |
+| `apply.js` | Apply for me. It builds the application profile from the intro answers and the contact info read from the resume (`ConquerDocs.contact`), and talks to the extension through `window.postMessage`. |
+| `conquer-apply.zip` | The extension download (built by `scripts/build_extension.py`). |
+
+## Apply for me + the Conquer Apply extension (`extension/`)
+- **Flow in Saved:**
+  1. Pick jobs.
+  2. Check your info (prefilled).
+  3. Review the "Why this role" answer (`{company}` and `{role}` are filled in per job).
+  4. Start.
+  5. The "Check each" list shows statuses.
+- **The extension:**
+  - It's a fork of AutoInternship (MIT).
+  - `conquer-link.js` runs only on the Conquer site.
+  - The queue opens each application and fills it, then shows a review box with **I submitted it**, **Skip** and **Next**.
+  - Statuses flow back to Conquer's tracker.
+- **Where it works:** only on GitHub Pages or localhost (not inside the Claude artifact), and only on a computer.
+- **Never:** it never submits, never ticks consent boxes, and never fills sensitive IDs. Keep it that way.
+- **Test:** `xvfb-run -a python3 tests/test_apply_e2e.py shots` must say ALL PASSED.
 
 ### Ranking (score out of 99)
 
@@ -75,6 +93,8 @@ python3 scripts/build_beta.py beta dist/conquer-beta.html    # one-file build fo
 cd dist && python3 -m http.server 8765 &                     # serve the build
 python3 scripts/test_beta.py http://localhost:8765/conquer-beta.html [shots]   # 5 tester personas (Playwright)
 python3 build.py . dist/conquer.html                          # personal app build
+python3 scripts/build_extension.py                            # Conquer Apply extension zip (copied to beta/)
+xvfb-run -a python3 tests/test_apply_e2e.py shots              # apply flow, end to end
 ```
 
 Run `scripts/test_beta.py` after any change to ranking or the intro. It should print no `errors: [...]`, and each persona's top 5 should make sense for that person.
@@ -107,7 +127,7 @@ The internship skills keep personal files in a job-search folder. Use `job-searc
 - **Logo = "Path":** a navy `#0E2240` tile, a white C arc, a yellow `#FFC72C` end dot and a small white start dot. Files: `beta/icon.svg` and the PNGs.
 - **Keep it simple for testers.** Every step stays skippable, and copy uses plain words.
 - **Paid features come later.** Resume advice and the file scan will be the paid tier, so keep that logic separate.
-- **Do not auto-submit applications.** The AutoInternship Chrome extension is not installed. Claudio wants to test before anything applies on his behalf.
+- **Do not auto-submit applications.** Conquer Apply fills; the person always checks and submits.
 
 ## Open items
 

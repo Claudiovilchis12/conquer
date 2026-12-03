@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Apply: Mechanical Engineering Intern at Acme Robotics</title>
+<style>body{font:15px system-ui;max-width:640px;margin:30px auto}label{display:block;margin:12px 0 4px;font-weight:600}input,select,textarea{width:100%;padding:8px;box-sizing:border-box}</style></head>
+<body>
+<h1>Mechanical Engineering Intern</h1><p>Acme Robotics · Houston, TX</p>
+<form id="application_form" onsubmit="event.preventDefault();document.body.dataset.submitted='yes'">
+  <label for="first_name">First Name *</label><input id="first_name" name="first_name" required>
+  <label for="last_name">Last Name *</label><input id="last_name" name="last_name" required>
+  <label for="email">Email *</label><input id="email" name="email" type="email" required>
+  <label for="phone">Phone *</label><input id="phone" name="phone" type="tel">
+  <label for="resume">Resume/CV *</label><input id="resume" name="resume" type="file" accept=".pdf,.doc,.docx">
+  <label for="linkedin">LinkedIn Profile</label><input id="linkedin" name="linkedin">
+  <label for="school">School</label><input id="school" name="school">
+  <label for="grad">Expected graduation date</label><input id="grad" name="grad">
+  <label for="auth">Are you legally authorized to work in the United States?</label>
+  <select id="auth"><option value="">Select...</option><option>Yes</option><option>No</option></select>
+  <label for="spons">Will you now or in the future require visa sponsorship?</label>
+  <select id="spons"><option value="">Select...</option><option>Yes</option><option>No</option></select>
+  <label for="why">Why are you interested in working at Acme Robotics?</label><textarea id="why" rows="4"></textarea>
+  <label for="hear">How did you hear about this job?</label><input id="hear">
+  <label for="salary">Desired hourly rate</label><input id="salary">
+  <label><input type="checkbox" id="consent"> I certify that the information above is accurate.</label>
+  <button type="submit">Submit application</button>
+</form></body></html>

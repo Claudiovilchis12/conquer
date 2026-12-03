@@ -644,6 +644,7 @@
     }
     el.innerHTML = `<h1 class="h1">Find out more</h1>
       <p class="lede">Your saved internships, grouped by field. Open one to see where to apply and who to message.</p>
+      ${AP ? applyCard() : ""}
       <div class="folders">${order.map(name => {
         const list = groups[name], top = list[0];
         return `<button class="folder" data-industry="${esc(name)}">
@@ -709,11 +710,140 @@
   }
   function closeSheet() { $("#sheet").classList.remove("open"); $("#sheet").setAttribute("aria-hidden", "true"); render(); }
 
+
+  // ---------- APPLY FOR ME ----------
+  // Pick saved jobs → check your info → read the drafted answer → start. The Conquer Apply extension fills
+  // each application from these answers and the resume; the person checks and submits each one.
+  const AP = window.ConquerApply;
+  let applyStep = "pick", applyOnlyInfo = false;
+  const applyPicked = () => (state.applyPick || []).filter(id => byId[id] && state.decisions[id] === "like");
+  const Q_LABEL = { waiting: "Waiting", open: "Opened", filled: "Filled. Check it and submit", submitted: "Submitted", skipped: "Skipped" };
+  const queueItems = () => ((AP && AP.ext && AP.ext.queue && AP.ext.queue.items) || []);
+  function applyCard() {
+    const q = queueItems(), done = q.filter(x => x.status === "submitted").length;
+    return `<section class="box apply-cta"><h2 class="h3">Apply for me</h2>
+      <p>Pick saved internships. Conquer fills each application from your answers and resume, then you check each one and submit it.</p>
+      <div class="apply-actions"><button class="btn primary" data-apply="pick">Choose applications</button>
+      ${q.length ? `<button class="btn" data-apply="check">Check each application (${done} of ${q.length} submitted)</button>` : ""}</div></section>`;
+  }
+  function openApply(step, onlyInfo = false) { applyStep = step; applyOnlyInfo = onlyInfo; renderApply(); $("#sheet").classList.add("open"); $("#sheet").setAttribute("aria-hidden", "false"); $(".sheet-panel").scrollTop = 0; if (step === "go" || step === "check") AP.detect().then(() => { if ($("#sheet").classList.contains("open") && /go|check/.test(applyStep)) renderApply(); }); }
+  const STEP_NAMES = [["pick", "Pick"], ["info", "Your info"], ["answers", "Answers"], ["go", "Start"], ["check", "Check each"]];
+  function stepper() {
+    if (applyOnlyInfo) return "";
+    const at = STEP_NAMES.findIndex(s => s[0] === applyStep);
+    return `<ol class="apply-steps">${STEP_NAMES.map(([k, l], i) => `<li class="${i < at ? "done" : i === at ? "on" : ""}" ${i === at ? 'aria-current="step"' : ""}>${esc(l)}</li>`).join("")}</ol>`;
+  }
+  const field = (k, label, a, type = "text", ac = "") => `<label class="field"><span>${esc(label)}</span><input data-apinfo="${k}" type="${type}" value="${esc(a[k] || "")}" ${ac ? `autocomplete="${ac}"` : ""}></label>`;
+  const yesNo = (k, label, a) => `<fieldset class="field yn"><legend>${esc(label)}</legend>${["yes", "no"].map(v => `<button type="button" class="ynb ${a[k] === v ? "on" : ""}" aria-pressed="${a[k] === v}" data-apyn="${k}:${v}">${v === "yes" ? "Yes" : "No"}</button>`).join("")}</fieldset>`;
+  function renderApply() {
+    const P = PROFILE || {}, liked = JOBS.filter(j => state.decisions[j.id] === "like"), picked = new Set(applyPicked());
+    let body = "";
+    if (applyStep === "pick") {
+      body = `<h2 class="p-title">Which ones should Conquer apply to?</h2>
+        <p class="lede">Conquer fills these from your answers and resume. You check each one before it's sent.</p>
+        <div class="list pick-list">${liked.map(j => { const on = picked.has(j.id), auto = AP.canFill(j.url);
+          return `<button class="row apick ${on ? "on" : ""}" aria-pressed="${on}" data-appick="${j.id}"><span class="cb" aria-hidden="true"></span>${logoHTML(j)}
+            <span class="grow"><span class="t">${esc(j.title)}</span><span class="s">${esc(j.company)}</span>
+            <span class="tag ${auto ? "ok" : ""}">${auto ? "Fills automatically" : "Opens for you to fill"}</span></span></button>`; }).join("")}</div>
+        <button class="btn primary" data-apply="info" ${picked.size ? "" : "disabled"}>${picked.size ? `Next: check your info (${picked.size} picked)` : "Pick at least one"}</button>`;
+    } else if (applyStep === "info") {
+      const a = AP.info(P), miss = AP.missing(P), fromResume = !!((P.docs || []).find(d => d.slot === "resume"));
+      body = `<h2 class="p-title">Check your application info</h2>
+        <p class="lede">${fromResume ? "Filled in from your intro answers and your resume." : "Filled in from your intro answers. Add your resume in Settings and Conquer reads the rest from it."} Check it once; every application uses it.</p>
+        <div class="ap-grid">${field("firstName", "First name", a, "text", "given-name")}${field("lastName", "Last name", a, "text", "family-name")}
+          ${field("email", "Email", a, "email", "email")}${field("phone", "Phone", a, "tel", "tel")}
+          ${field("city", "City", a, "text", "address-level2")}${field("state", "State", a, "text", "address-level1")}
+          ${field("school", "School", a)}${field("graduation", "Graduation (month and year)", a)}${field("gpa", "GPA (optional)", a)}
+          ${field("linkedin", "LinkedIn (optional)", a, "url")}${field("github", "GitHub (optional)", a, "url")}${field("website", "Portfolio or website (optional)", a, "url")}</div>
+        ${yesNo("workAuthorized", "Are you allowed to work in the U.S.?", a)}${yesNo("needsSponsorship", "Will you need visa sponsorship?", a)}
+        <label class="field"><span>Optional questions about gender, race, veteran and disability status</span>
+          <select data-apinfo="selfId"><option value="leave" ${a.selfId !== "decline" ? "selected" : ""}>Leave them for me to answer</option><option value="decline" ${a.selfId === "decline" ? "selected" : ""}>Answer "Decline to answer"</option></select></label>
+        ${miss.length ? `<p class="note warn">Still needed: ${esc(miss.join(", "))}. Without these, those boxes are left for you on each application.</p>` : ""}
+        ${applyOnlyInfo ? `<button class="btn primary" data-close>Done</button>` : `<button class="btn primary" data-apply="answers">Next: your written answer</button><button class="btn quiet" data-apply="pick">Back</button>`}`;
+    } else if (applyStep === "answers") {
+      const w = AP.drafts(P).why;
+      body = `<h2 class="p-title">Your answer to "Why do you want this role?"</h2>
+        <p class="lede">Many applications ask this. Conquer wrote it from your answers and resume. {company} and {role} change to each job's company and title. Make it sound like you.</p>
+        <label class="field"><span>Your answer</span><textarea data-apinfo="why" rows="7">${esc(w)}</textarea></label>
+        <p class="note">Example for your first pick: “${esc(w.replace(/\{company\}/g, (byId[applyPicked()[0]] || {}).company || "the company").replace(/\{role\}/g, (byId[applyPicked()[0]] || {}).title || "the role").slice(0, 220))}${w.length > 220 ? "…" : ""}”</p>
+        <button class="btn" data-apply="redraft">Start from Conquer's draft again</button>
+        <button class="btn primary" data-apply="go">Next: start applying</button><button class="btn quiet" data-apply="info">Back</button>`;
+    } else if (applyStep === "go") {
+      const jobs = applyPicked().map(id => byId[id]), auto = jobs.filter(j => AP.canFill(j.url)), self = jobs.filter(j => !AP.canFill(j.url));
+      if (!AP.reachable()) {
+        body = `<h2 class="p-title">Filling happens on a computer</h2>
+          <p class="lede">Browsers only let an add-on type into other websites, and this version of Conquer runs inside Claude, where the add-on can't reach it.</p>
+          <p>Open <a href="${AP.GITHUB_URL}" target="_blank" rel="noopener">Conquer on the web</a> in Chrome on your laptop, save the internships there and use Apply for me.</p>
+          <button class="btn quiet" data-apply="answers">Back</button>`;
+      } else if (!AP.ext) {
+        body = `<h2 class="p-title">Add Conquer Apply to Chrome (one time)</h2>
+          <p class="lede">It's the small add-on that types your info into each application. Your info stays in your browser.</p>
+          <ol class="howto"><li><a href="conquer-apply.zip" download>Download Conquer Apply</a> and unzip it.</li>
+            <li>In Chrome, go to <b>chrome://extensions</b> and turn on <b>Developer mode</b> (top right).</li>
+            <li>Click <b>Load unpacked</b> and pick the unzipped <b>conquer-apply</b> folder.</li>
+            <li>Come back here and press the button below.</li></ol>
+          <p class="note">Works in Chrome or Edge on a computer. Phones can't run add-ons.</p>
+          <button class="btn primary" data-apply="go">I added it</button><button class="btn quiet" data-apply="answers">Back</button>`;
+      } else {
+        body = `<h2 class="p-title">Ready to apply to ${jobs.length}</h2>
+          <p class="lede">Conquer opens each application in a new tab and fills it. Each page gets a Conquer box:</p>
+          <ol class="howto"><li>Check every field. Green ones came from your info.</li><li>Fill the amber ones, if any.</li><li>Submit it on that page yourself.</li><li>Click <b>I submitted it</b> in the Conquer box, then <b>Next application</b>.</li></ol>
+          ${self.length ? `<p class="note">${self.length} of them (${esc(self.map(j => j.company).join(", "))}) use a site Conquer can't fill yet. They still open in order so you can fill them yourself.</p>` : ""}
+          <button class="btn primary" data-apply="start">Open the first application</button><button class="btn quiet" data-apply="answers">Back</button>`;
+      }
+    } else if (applyStep === "check") {
+      const q = queueItems();
+      body = `<h2 class="p-title">Check each application</h2>
+        <p class="lede">Conquer never submits for you. Mark each one in the Conquer box on its page once you've sent it.</p>
+        ${q.length ? `<div class="list">${q.map(x => { const j = byId[x.id] || x;
+          return `<div class="row q-row">${byId[x.id] ? logoHTML(j) : ""}<span class="grow"><span class="t">${esc(x.title)}</span><span class="s">${esc(x.company)}</span>
+            <span class="chip qs-${x.status}">${esc(Q_LABEL[x.status] || x.status)}</span>${x.filled ? `<span class="s">${x.filled} filled${x.left ? `, ${x.left} left for you` : ""}</span>` : ""}</span>
+            ${x.status !== "submitted" && AP.ext ? `<button class="btn small" data-apreopen="${esc(x.id)}">Open</button>` : ""}</div>`; }).join("")}</div>`
+          : `<p class="note">${AP.ext ? "Nothing started yet." : "Open Conquer on the computer where Conquer Apply is installed to see each application's status."}</p>`}
+        <button class="btn" data-apply="pick">Choose more applications</button><button class="btn quiet" data-close>Close</button>`;
+    }
+    $("#sheetBody").innerHTML = stepper() + body;
+  }
+  // Statuses from the extension update the tracker: filled → in progress, submitted → submitted.
+  function syncQueueToTracker(q) {
+    let changed = false;
+    for (const x of (q && q.items) || []) {
+      if (!byId[x.id]) continue;
+      const a = app(x.id);
+      if (x.status === "filled" && !a.status) { a.status = "inprogress"; a.steps[3] = true; changed = true; }
+      if (x.status === "submitted" && a.status !== "submitted" && !["interview", "offer", "rejected"].includes(a.status)) { a.status = "submitted"; a.steps[3] = a.steps[4] = true; changed = true; }
+    }
+    if (changed) { save(); if (!$("#sheet").classList.contains("open")) render(); }
+  }
+  if (AP) AP.onChange(m => {
+    if (m.type === "queue" || m.type === "ready") {
+      syncQueueToTracker(m.queue);
+      if ($("#sheet").classList.contains("open") && /go|check/.test(applyStep) && $(".apply-steps, .q-row, .howto")) renderApply();
+      else if (current === "more") renderMore();
+    }
+  });
+  async function applyAction(step) {
+    if (step === "redraft") { PROFILE.apply = { ...(PROFILE.apply || {}), why: "" }; state.profile = PROFILE; save(); renderApply(); return; }
+    if (step === "start") {
+      const jobs = applyPicked().map(id => byId[id]);
+      try { const r = await AP.start(PROFILE, jobs); toast(r && r.ok === false ? r.error : "Opened your first application"); openApply("check"); }
+      catch (err) { toast(err.message || "Conquer Apply didn't answer"); openApply("go"); }
+      return;
+    }
+    if (step === "info" && PROFILE && AP.ext) AP.sync(PROFILE).catch(() => {});
+    openApply(step);
+  }
+
   // ---------- Events ----------
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-open],[data-go],[data-swipe],[data-undo],[data-close],[data-start],[data-step],[data-remove],[data-like-from-sheet],[data-reset-passed],[data-industry],[data-copy],[data-open-pick],[data-settings],[data-edit-answers],[data-start-over],[data-edit-step],[data-view-doc]");
+    const t = e.target.closest("[data-apply],[data-apply-info],[data-appick],[data-apyn],[data-apreopen],[data-open],[data-go],[data-swipe],[data-undo],[data-close],[data-start],[data-step],[data-remove],[data-like-from-sheet],[data-reset-passed],[data-industry],[data-copy],[data-open-pick],[data-settings],[data-edit-answers],[data-start-over],[data-edit-step],[data-view-doc]");
     if (!t) return;
     const d = t.dataset;
+    if ("applyInfo" in d) { openApply("info", true); return; }
+    if (d.apply) { if (t.disabled) return; applyAction(d.apply); return; }
+    if (d.appick) { const s = new Set(state.applyPick || []); s.has(d.appick) ? s.delete(d.appick) : s.add(d.appick); state.applyPick = [...s]; save(); const y = $(".sheet-panel").scrollTop; renderApply(); $(".sheet-panel").scrollTop = y; return; }
+    if (d.apyn) { const [k, v] = d.apyn.split(":"); PROFILE.apply = { ...(PROFILE.apply || {}), [k]: v }; state.profile = PROFILE; save(); const y = $(".sheet-panel").scrollTop; renderApply(); $(".sheet-panel").scrollTop = y; return; }
+    if (d.apreopen) { AP.reopen(d.apreopen).catch(err => toast(err.message)); return; }
     if ("settings" in d) openSettings();
     else if (d.editStep) editAnswer(d.editStep);
     else if (d.viewDoc) viewDoc(d.viewDoc);
@@ -746,7 +876,10 @@
     else if ("resetPassed" in d) { for (const k in state.decisions) if (state.decisions[k] === "pass") delete state.decisions[k]; save(); render(); }
   });
   document.addEventListener("change", e => { if (e.target.dataset.status) { app(e.target.dataset.status).status = e.target.value; save(); toast("Status updated"); } });
-  document.addEventListener("input", e => { if (e.target.dataset.notes) { app(e.target.dataset.notes).notes = e.target.value; save(); } });
+  document.addEventListener("input", e => {
+    if (e.target.dataset.notes) { app(e.target.dataset.notes).notes = e.target.value; save(); }
+    if (e.target.dataset.apinfo && PROFILE) { PROFILE.apply = { ...(PROFILE.apply || {}), [e.target.dataset.apinfo]: e.target.value }; state.profile = PROFILE; save(); }
+  });
   document.addEventListener("keydown", e => {
     if (e.key === "Escape" && $("#sheet").classList.contains("open")) closeSheet();
     if (current === "explore" && !$("#sheet").classList.contains("open") && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
@@ -804,6 +937,9 @@
           <span class="set-l">${esc(label)}</span><span class="set-v">${esc(val || "Not answered")}</span>
           ${hint ? `<span class="set-h">${esc(hint)}</span>` : ""}<span class="set-go" aria-hidden="true">Change</span></button>`).join("")}
       </section>
+      ${AP ? `<section class="box set-list"><h2 class="h3">Applying</h2>
+        <button class="set-row" data-apply-info><span class="set-l">Application info</span><span class="set-v">${esc((() => { const m = AP.missing(PROFILE || {}); return m.length ? `${m.length} thing${m.length > 1 ? "s" : ""} to add` : "Ready for applications"; })())}</span>
+        <span class="set-h">Email, phone, graduation and the yes-or-no questions applications ask. Read from your resume.</span><span class="set-go" aria-hidden="true">Change</span></button></section>` : ""}
       <section class="box"><h3>Your data</h3>
         <p class="note">${esc($("#syncNote") ? $("#syncNote").textContent : "")}. Conquer beta keeps your answers and saved internships on this device. Nobody else can see them.</p>
         <button class="btn" data-edit-answers>Go through all the questions again</button>
